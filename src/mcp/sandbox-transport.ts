@@ -56,12 +56,15 @@ export class SandboxedMcpTransport {
     // Publish the shared close promise before notifying the SDK: its close
     // callback may reenter close(). No process also has a confirmed terminal state.
     return this.#close ??= Promise.resolve().then(async () => { if (this.#process) {
-      const process = this.#process;
+      const owned = this.#process;
       let stopping: Promise<unknown> | undefined;
-      const stop = () => stopping ??= process.terminate();
-      const timer = setTimeout(() => { void stop().catch(() => undefined); }, 100);
+      const stop = () => stopping ??= owned.terminate();
+      // MXC needs time to close its container and report the owned exit after stdio EOF.
+      const windowsSandbox = process.platform === 'win32' && this.config.transport.type === 'stdio'
+        && this.config.transport.isolation !== 'host';
+      const timer = setTimeout(() => { void stop().catch(() => undefined); }, windowsSandbox ? 500 : 100);
       try {
-        try { process.closeInput(); await process.exit; }
+        try { owned.closeInput(); await owned.exit; }
         catch {
           // Pipe/launch errors are not proof of a live process. The owned
           // termination path still rejects every unresolved cleanup result.

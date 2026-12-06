@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { test, type TestContext } from "node:test";
 import type { CodexDuplexExit, CodexDuplexProcess } from "../../../src/codex/cli.js";
@@ -17,7 +20,7 @@ const pipeError = () => Object.assign(new Error("fixture stdin closed"), { code:
 const flush = () => new Promise<void>(resolve => setImmediate(resolve));
 const config = (): McpServerConfig => ({ name: "fixed", enabled: true, transport: { type: "stdio", isolation: "host", command: process.execPath, args: [] } });
 
-function fixture(t: TestContext) {
+function fixture(t: TestContext, backend: keyof typeof mcpProcessBackend = "host") {
   const exit = deferred<CodexDuplexExit>(), proof = deferred<CodexDuplexExit>(), stdout = new PassThrough();
   let stops = 0, closeInput = () => { exit.reject(pipeError()); };
   const process: CodexDuplexProcess = {
@@ -34,9 +37,13 @@ function fixture(t: TestContext) {
     closeInput() { closeInput(); },
     terminate() { stops++; return proof.promise; },
   };
-  t.mock.method(mcpProcessBackend, "host", () => process);
+  t.mock.method(mcpProcessBackend, backend, () => process);
   t.after(() => { proof.resolve(exited); stdout.destroy(); });
-  return { exit, proof, process, stops: () => stops, normalExit() { closeInput = () => exit.resolve(exited); } };
+  return {
+    exit, proof, process, stops: () => stops,
+    normalExit() { closeInput = () => exit.resolve(exited); },
+    waitForExit() { closeInput = () => {}; },
+  };
 }
 
 test("MCP shutdown pipe errors still wait for the owned cleanup proof", async t => {
@@ -73,6 +80,22 @@ test("normal MCP process exit closes without forcing another termination", async
   let closed = 0; transport.onclose = () => { closed++; };
   await transport.start(); await transport.close();
   assert.equal(f.stops(), 0); assert.equal(closed, 1);
+});
+
+test("Windows sandbox MCP allows the owner to report exit after a slow EOF shutdown", { skip: process.platform !== "win32" }, async t => {
+  const workspace = await mkdtemp(join(tmpdir(), "everpeace-mcp-exit-"));
+  t.after(() => rm(workspace, { recursive: true, force: true }));
+  const f = fixture(t, "sandbox");
+  f.waitForExit();
+  const transport = new SandboxedMcpTransport({ name: "fixed", enabled: true, transport: { type: "stdio", command: process.execPath } }, workspace);
+  await transport.start();
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const closing = transport.close();
+  await flush();
+  t.mock.timers.tick(150);
+  f.exit.resolve(exited);
+  await closing;
+  assert.equal(f.stops(), 0);
 });
 
 test("the real MCP SDK accepts verified cleanup after stdin failure", async t => {

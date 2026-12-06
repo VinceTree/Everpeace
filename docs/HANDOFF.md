@@ -8,6 +8,8 @@
 
 Windows 串行通过 `typecheck → lint → test → build`，共 1533 项测试，1530 通过、3 跳过、0 失败。原生测试验证了工作区状态目录保护、取消后的子进程清理，以及 LSP 写入、状态读取和直连限制。工作流校验、依赖补丁检查、本地化、文档及安全扫描通过。9 项 expanded 离线评测均通过基线、缺陷与参考修复三阶段，其中 node-pty 使用已缓存且重新核对提交的上游检出，模型请求为零。本地证据保存在独立工作树的 `.cache/pr-repair-20261206/`。
 
+整合提交的 Windows、Linux、安全与 Required checks 均已通过。补跑专用 Windows 原生检查时，两项真实 MCP stdio 回归偶发无法确认退出。复现中正常退出凭据有时晚于原先 100 ms 的强制终止计时。Windows 沙箱 MCP 现在在 EOF 后最多等待 500 ms 再强制终止，仍以进程树退出凭据判定清理。10 项定向检查以及两项原生用例连续 10 轮通过。后续完整检查绑定 [整合 PR #60](https://github.com/VinceTree/Everpeace/pull/60) 的当前提交，本地复跑记录见同一证据目录的 `mcp-final-*.log` 与 `native-mcp-after.log`。
+
 ## 依赖 PR 验证修复（2026-11-24）
 
 整合 Dependabot #47–#51 的原提交，覆盖 fast-check、OpenAI SDK、Codex 原生后端、Marked 和 Oxlint。根锁文件与两份冻结评测锁保持逐字节一致，Windows 冻结安装、类型检查和 lint 已通过。
