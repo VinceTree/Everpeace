@@ -80,7 +80,7 @@
     "proper-lockfile": "4.1.2",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "sharp": "0.35.5",
+    "sharp": "0.35.6",
     "undici": "8.12.4",
     "yaml": "2.9.1"
   },
