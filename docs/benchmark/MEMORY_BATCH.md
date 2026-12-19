@@ -4,6 +4,14 @@
 
 ## 设置与入口
 
+跨数据集批次队列使用独立的 [Memory Suite 协议与 Bash 入口](MEMORY_SUITE.md)。它覆盖 Oracle/M、LoCoMo、PersonaMem 和 MemoryAgentBench，并等待当前 S 批次完整结算；共享历史建库的结果不并入本文三次独立提取实验。
+
+“全量 500 题”指固定 cleaned LongMemEval-S 文件中的全部唯一题目，不是抽取子集。每题三臂各三次，准备清单必须覆盖原始题目 ID 集合且每题恰有九项。S/M/Oracle 是不同历史设置；当前入口固定 S，不据此宣称其他设置也已运行。官方独立 LongMemEval-V2 的 agent 轨迹格式亦不在本入口中。运行状态、覆盖收据和耗时估计只记录于 HANDOFF。
+
+评测当前事实记忆时，在 prepare 命令添加 `--fact-memory`。清单显式记录 `memoryPipeline: facts`，公开 `learned-memory` 臂改用生产 `extractMemoryBundle`、独立事实存储及默认 snapshot；无记忆和 BM25 臂不变。省略标志或旧清单缺少字段仍表示历史 `lessons` 管线，不能把旧结果解释为事实记忆成绩。报告明确列出管线，`--continue-unrun` 只允许同管线公开结果接续；跨管线仍可用不保留公开结果的来源链记录编码证据。
+
+事实模式使用六项合成记忆 smoke，覆盖姓名、助手建议、数量、时间更新、跨会话计数和信息不足，要求实际回答评分全部正确。smoke 输入文件与源码一同冻结；构建只接收历史，不接收题目或标准答案。每历史 Session 的提取请求单独编号，恢复不会将后续历史映射到第一段请求；可靠的已结算响应可复用，unknown 不能写入事实或允许恢复。非法提取结果只记为该样本失败，存储、身份、服务和清理停止规则不变。事实模式保留生产的 24000 字符窗口、4096 输出上限和 60 秒提取超时，不采用 BGE 或实验 reader。
+
 Go `deepseek-v4.1-flash`，显式 deepseek profile；回答／编码 high、输出 32,768。cleaned LongMemEval-S 全部 500 题，三组各三次，共 4,500 项，learned-memory 独立构建 1,500 次；另跑 72 项串行编码 pilot。公开请求最多并发二，种子 16716，task/campaign budget 均为 null，保留全部辅助与失败计量。没有核对价格时只报告 token。
 
 数据 revision `98d7416c24c778c2fee6e6f3006e7a073259d48f`；评分提示 revision `9e0b455f4ef0e2ab8f2e582289761153549043fc`。prepare 校验结构并保存原文件、MIT 许可、SHA-256、类别、题目与冻结执行顺序。
