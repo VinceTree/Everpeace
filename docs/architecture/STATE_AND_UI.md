@@ -12,7 +12,7 @@
 
 `everpeace web` 启动 Everpeace 工作台。首次访问通过侧栏或欢迎区的按钮打开本机文件夹选择器。Windows 上，Everpeace 的选择窗口显示常用位置、磁盘、路径及文件列表，并置顶到确认、取消或连接关闭。文件列表由本机窗口读取，宿主只接收确认的目录。会话准入绑定到用户在选择器确认的目录。服务监听随机回环端口，使用启动链接中的临时凭证和同源检查保护 API。网页和终端共用 SessionStore、模型注册及系统密钥环。浏览器收到经过脱敏的显示投影和模型标识。
 
-网页进程按工作区和会话持有在途任务、事件订阅和一次性审批。原版客户端可以并行执行多个工作区里的 Session，切换页面后各任务继续运行。刷新重新订阅对应会话的历史和在途状态。任务通过交互式接入复用生产 Agent 与 CodingTaskRunner，审批继续原工具调用，取消等待运行时和工具资源结算。审批绑定任务、请求和权限版本。已有会话通过活动租约原地继续，模型更换由 SessionStore 追加记录。工具结果持久化为 timeline 条目供两端恢复。
+网页进程按工作区和会话持有在途任务、事件订阅和一次性审批。原版客户端可以并行执行多个工作区里的 Session，切换页面后各任务继续运行。刷新重新订阅对应会话的历史和在途状态。任务通过交互式接入复用生产 Agent 与 CodingTaskRunner，审批继续原工具调用，取消等待运行时和工具资源结算。审批绑定任务、请求和权限版本。原版客户端从接收审批或问答事件的活动连接提交答复。已有会话通过活动租约原地继续，模型更换由 SessionStore 追加记录。工具结果持久化为 timeline 条目供两端恢复。
 
 新增工作区的授权来自当前浏览器连接的本机选择结果。宿主记录规范路径与目录身份，登记、恢复及工作区操作复核身份。原版的工作区目录、会话列表、事件和控制订阅由宿主合并，文件及任务按 Session 转发到其工作区。选择记录和顺序随本机用户配置恢复。移除登记后会话进入「未分组」，并保留原有目录、文件、历史和活动任务。重新添加生成新的工作区 ID，会话继续使用原来的 Session ID。
 
@@ -48,11 +48,11 @@
 
 网页的 `/plan` 和 `/plan off` 更新会话的进程内模式。规划轮次使用生产只读工具目录，提交正文写入时间轴供原版审阅卡和侧栏回看。要求修改保持规划模式，浏览器刷新可重新接回当前审阅。审阅卡的「同意执行」是显式执行授权，必须等规划任务结算、复核权限和用量，才用已审阅正文启动同一 Session 的普通编码任务。工具审批仍逐次处理，生产验证负责最终结算。已提交的历史正文可回看，重启服务后需要重新选择模式和审阅授权。
 
-Team 状态投影包含成员目标、验收条件、依赖、写入范围、Session、摘要和验证信息，任务板会在成员事件落盘后刷新。插件管理使用工作区绑定的本地浏览器 profile，列出随 Harness 资源携带的 UI 插件，保存启停偏好并保护内置 bundle。应用启停偏好及第三方插件安装仍待接入。市场索引配置只接受 HTTPS。二进制附件以元数据卡片进入时间轴，模型收到有界占位文本。
+Team 状态投影包含成员目标、验收条件、依赖、写入范围、Session、摘要和验证信息，任务板会在成员事件落盘后刷新。插件管理使用工作区绑定的本地浏览器 profile，列出随 Harness 资源携带的 UI 插件，支持启停、重启后应用和内置 bundle 的只读保护。市场索引只接受显式 HTTPS 配置，未配置时不会访问远程市场。二进制附件正文保存在 Session 附属文件中，时间轴只保存引用，支持文件输入的 Responses 路由在请求边界转换为 `input_file`，其他模型收到有界占位文本。
 
 「在应用中打开」插件通过 `/open-in-app/apps` 获取当前主机已解析的应用 ID，通过短期图标路径读取图标，并通过 `/open-in-app/open` 打开精确登记的工作区。文件操作使用 `session/canOpenWorkspacePath`、`session/workspacePathApplications` 和 `session/openWorkspacePath`。这些入口只接受当前工作区的规范文件或目录，拒绝符号链接逃逸、启动器文件和失效的工作区身份。
 
-自动化任务使用工作区绑定的 `browser-schedule-<workspace-digest>.json` 保存任务。原版 `schedule/catalog`、`schedule/list`、`schedule/create`、`schedule/view`、`schedule/edit`、`schedule/run` 和 `schedule/deleteInactive` 映射到本地任务存储。`after`、`at` 和 `every` 任务只投递到当前工作区已存在的 Session，任务交付经过生产输入队列并保留 Session 的权限和模型边界。非文本文件上传使用有界二进制引用和 `application/octet-stream` 卡片元数据，二进制正文不写入 JSONL 或模型 context。
+自动化任务使用工作区绑定的 `browser-schedule-<workspace-digest>.json` 保存任务。原版 `schedule/catalog`、`schedule/list`、`schedule/create`、`schedule/view`、`schedule/edit`、`schedule/run` 和 `schedule/deleteInactive` 映射到本地任务存储。`after`、`at` 和 `every` 任务只投递到当前工作区已存在的 Session，任务交付经过生产输入队列并保留 Session 的权限和模型边界。非文本文件上传使用有界二进制引用和 `application/octet-stream` 卡片元数据，正文保存在 Session 附属文件；支持文件输入的 Responses 路由在请求边界读取，JSONL 和模型 context 只保存引用，其他模型收到有界占位文本。
 
 ## 状态所有权
 
