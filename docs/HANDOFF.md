@@ -1,5 +1,13 @@
 # 当前交接
 
+## Dependabot PR #61–#65（2026-12-19）
+
+在基于远端 `main` 的独立工作树 `codex/dependency-pr-repair-20261218` 整合五项开放更新：#61 `@openai/codex@0.175.0`、#62 `sharp@0.35.6`（libvips 平台包到 `1.3.5`）、#63 `undici@8.14.1`、#64 `fflate@0.8.4`、#65 `domutils@4.1.2`，并保留五个原 PR 提交。根锁、expanded fixture 冻结锁和真实评测锁逐字节一致。
+
+已核对 `@openai/codex@0.175.0` 对应上游提交 `e238de1bcd1053af0d24da373a37391f5dd4df63` 的 CLI、MXC 策略和 Linux 启动变更，同步 Linux AppArmor 准入、Windows 原生验收收据身份和沙箱文档。复审 Sharp 平台包许可例外并更新到实测版本。当前 npm 审计的中危公告在依赖声明范围内通过 override 更新 `hono@4.13.27`、`@hono/node-server@2.1.13` 和 `css-what@8.1.0`，最终审计为零公告。
+
+Windows 冻结安装、`typecheck`、`lint`、`build`、工作流校验、安装补丁检查、本地化、文档及安全扫描通过，9 项 expanded 离线评测均通过基线、缺陷与参考修复三阶段且模型请求为零。完整测试 1530 通过、3 跳过；一项原生 LSP 直连探针因当前宿主机的 MXC 网络拒绝超时而非 `EACCES` 失败，已在旧固定后端 `@openai/codex@0.172.0` 的独立工作树复现同一环境问题。证据保存在该工作树的 `.cache/pr-repair-20261218/`。
+
 ## Dependabot PR #54–#59（2026-12-06）
 
 在基于远端 `main` 的独立工作树 `codex/dependency-pr-repair-20261206` 整合六项开放更新。#54–#57 的原 PR 在 Windows 测试步骤失败，分别核对四个 PR 均未同步 expanded fixture 和真实评测的冻结锁。整合后的三份锁逐字节一致。#59 将五个工作流中的八处 `actions/setup-node` 更新到 v7.2.0 的固定 SHA。原 PR 两个平台的验证均通过，安全扫描失败。当前 npm 审计复现了 `cross-spawn` 和 `ws` 的严重及高危公告，在上游依赖声明的范围内更新到 `7.1.1` 和 `8.23.1`，复审剩余 1 条低危和 6 条中危公告。
