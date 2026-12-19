@@ -1,5 +1,18 @@
 # 当前交接
 
+## 剩余未提交改动整合（2026-12-19）
+
+在基于 `origin/main`（`8b11ea7`）的独立工作树 `codex/integrate-remaining-20261219` 先以 `07ec9bf` 合并交付分支 `17f153a`，再把主工作树中未提交的真实改动拆分为以下提交：
+
+- `28ad8dc`：新增 `src/memory/reader.ts`、Memory reader／wide 入口及契约回归，补充 `benchmark:memory-reader` 与 `benchmark:memory-wide` 脚本。
+- `27f09cd`：加入跨数据集 Memory suite 脚本、协议文档与公开报告。
+- `4e2bc1e`：二进制附件正文落到 Session 附属文件，在支持文件输入的 Responses 请求边界转换 `input_file`，写读校验与 harness 输入贯通。
+- `da5d68c`：交互结果必须来自绑定的事件连接；同步协议回归。
+- `1099f1f`：放宽 Windows stdio recovery 夹具的 watchdog／等待／测试期限（45 s／40 s／75 s）。
+- `42ae736`：合并两线的文档事实与 Memory、二进制附件、插件、权限说明。
+
+本地串行门禁：`pnpm typecheck` 与 `pnpm lint` 通过。完整 `pnpm test` 共 1563 项，1559 通过、1 失败、3 既有跳过；唯一失败是宿主机 Windows MXC 下 `native LSP profile denies writes, state reads and direct networking` 的 `socket_timeout`，与前述依赖修复记录的本机环境问题一致。`pnpm build`、`pnpm docs:verify`（183 个文件）、`pnpm ui:verify`（1035 项）与 `git diff --check` 通过。定向 105 项回归（Memory 基准、附件、网页桥、工作台、MCP stdio 恢复）全部通过；`node --import tsx --test scripts/benchmark/memory-suite.test.mjs` 5 项通过，Bash 语法检查通过；Python 数据测试因宿主机缺少 `nltk` 为 5 通过、1 导入错误。未调用真实模型。
+
 ## Dependabot PR #61–#65（2026-12-19）
 
 在基于远端 `main` 的独立工作树 `codex/dependency-pr-repair-20261218` 整合五项开放更新：#61 `@openai/codex@0.175.0`、#62 `sharp@0.35.6`（libvips 平台包到 `1.3.5`）、#63 `undici@8.14.1`、#64 `fflate@0.8.4`、#65 `domutils@4.1.2`，并保留五个原 PR 提交。根锁、expanded fixture 冻结锁和真实评测锁逐字节一致。
