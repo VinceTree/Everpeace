@@ -227,12 +227,14 @@ async function smokeCases(): Promise<{ cases: Case[]; references: MemoryReferenc
 export class RecallBudget {
   spent = 0; reserved = 0;
   readonly attempted = new Set<string>();
-  constructor(readonly limit = BUDGET) {}
+  constructor(readonly limit: number | null = BUDGET) {
+    if (limit !== null && (!Number.isSafeInteger(limit) || limit <= 0)) throw Error("invalid_total_budget");
+  }
   reserve(params: Record<string, unknown>): () => void {
     const output = Number(params.max_output_tokens ?? 32768);
     if (!Number.isSafeInteger(output) || output <= 0) throw Error("invalid_output_budget");
     const size = Buffer.byteLength(JSON.stringify(params), "utf8") + output + 4096;
-    if (this.spent + this.reserved + size > this.limit) throw Error("budget_exhausted");
+    if (this.limit !== null && this.spent + this.reserved + size > this.limit) throw Error("budget_exhausted");
     this.reserved += size;
     let released = false;
     return () => { if (!released) { this.reserved -= size; released = true; } };
@@ -240,10 +242,10 @@ export class RecallBudget {
 }
 
 /** One durable, non-retrying request path shared by live code and fixed-response lifecycle tests. */
-export async function recallRequest(gate: MemoryRequestGate, provider: ResponsesClientLike, budget: RecallBudget, key: string, phase: "answer" | "judge",
+export async function recallRequest(gate: MemoryRequestGate, provider: ResponsesClientLike, budget: RecallBudget, key: string, phase: "answer" | "judge" | "evidence" | "extract",
   params: Record<string, unknown>, options: ResponsesRequestOptions = {}, verify: () => Promise<unknown> = async () => {}) {
   try { await verify(); } catch (error) { gate.stop("identity_changed"); throw error; }
-  if (!["answer", "judge"].includes(phase) || budget.attempted.has(`${key}:${phase}`)) { gate.stop("request_identity_changed"); throw Error("Repeated or unsupported request"); }
+  if (!["answer", "judge", "evidence", "extract"].includes(phase) || budget.attempted.has(`${key}:${phase}`)) { gate.stop("request_identity_changed"); throw Error("Repeated or unsupported request"); }
   budget.attempted.add(`${key}:${phase}`);
   let release: () => void;
   try { release = budget.reserve(params); } catch (error) { gate.stop("budget_exhausted"); throw error; }

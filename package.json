@@ -55,6 +55,8 @@
     "benchmark:memory-batch": "tsx src/benchmark/memory-campaign-cli.ts",
     "benchmark:memory-pilot": "tsx src/benchmark/memory-fact-pilot.ts",
     "benchmark:memory-recall": "tsx src/benchmark/memory-recall-pilot.ts",
+    "benchmark:memory-reader": "tsx src/benchmark/memory-reader-pilot.ts",
+    "benchmark:memory-wide": "tsx src/benchmark/memory-wide-pilot.ts",
     "ui:verify": "node scripts/check-localization.mjs",
     "docs:verify": "node scripts/check-public-docs.mjs",
     "benchmark:product-plan": "node scripts/benchmark/prepare-product-plan.mjs"

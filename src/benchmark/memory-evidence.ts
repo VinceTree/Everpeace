@@ -169,7 +169,10 @@ export class MemoryRequestGate {
     } catch (error) {
       record.failure = error instanceof Error ? error.name : "unknown";
       if (error instanceof EvidenceStorageError) { record.failureDetails = { stage: error.stage, code: error.code }; storageFailed(error); }
-      else if (error instanceof EvidenceFailure) this.stop("storage_failed");
+      // EvidenceFailure carries the stop reason already established by the
+      // admission or identity checks. Do not relabel service, usage, or
+      // request-identity failures as storage failures.
+      else if (error instanceof EvidenceFailure) { /* preserve the established stop reason */ }
       else if (error instanceof ResourceCleanupError) this.stop("cleanup_failed");
       else if (error instanceof PersistenceError) this.stop("storage_failed");
       else if (!signal.aborted || !this.hooks.fatalReason?.()) { this.serviceFailure = record.serviceFailure = memoryServiceFailure(error); this.stop("service_error"); }
