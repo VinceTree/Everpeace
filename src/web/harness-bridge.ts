@@ -671,7 +671,8 @@ export class HarnessBridge {
         const client = this.#eventClients.get(clientId);
         const [sessionId, turn] = Object.entries(state.turns).find(([, turn]) => turn.interaction?.id === eventId) ?? [];
         const interaction = turn?.interaction;
-        if (!sessionId || !turn || !interaction || client?.delivered.get(sessionId) !== eventId || connection !== client.signal) {
+        if (!connection || connection.aborted || client?.signal !== connection ||
+            !sessionId || !turn || !interaction || client.delivered.get(sessionId) !== eventId) {
           throw new WebRequestError(409, "This request is no longer pending");
         }
         const outcome = inputRecord(args.outcome);

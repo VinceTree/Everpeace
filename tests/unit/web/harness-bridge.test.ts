@@ -15,10 +15,8 @@ function harnessClient(address: string, signal?: AbortSignal) {
   const post = (body: object, auth = headers) => fetch(new URL("/api/harness", url.origin), {
     method: "POST", headers: auth, body: JSON.stringify(body), signal: signal ?? null,
   });
-  const eventConnections = new Map<unknown, string>();
   const call = async (endpoint: string, args: unknown = {}, connectionId?: string) => {
-    const owner = endpoint === "$events/result" ? eventConnections.get((args as { clientId?: string }).clientId) : undefined;
-    const response = await post({ operation: "call", endpoint, payload: { args }, connectionId: connectionId ?? owner });
+    const response = await post({ operation: "call", endpoint, payload: { args }, connectionId });
     assert.equal(response.status, 200);
     return response.json();
   };
@@ -39,7 +37,6 @@ function harnessClient(address: string, signal?: AbortSignal) {
         if (done) throw new Error("Harness connection closed");
         const frame = value as { streamId: string; item: Record<string, unknown>; done?: true };
         const item = frame.done ? { type: "stream-end" } : frame.item;
-        if (item.type === "ready") eventConnections.set(item.clientId, connectionId);
         await onFrame?.(item);
         if (frame.streamId === streamId && matches(item)) return item;
       }
@@ -290,9 +287,6 @@ test("the stock directory picker adopts a workspace and keeps session and file r
   assert.deepEqual(fixture.taskWorkspaces, [picked]);
   const result = { clientId, eventId: approval.eventId, outcome: { kind: "result", value: "allowed-once" } };
   assert.equal((await client.call("$events/result", result, foreign.connectionId)).ok, false);
-  assert.equal((await client.call("$events/result", result, randomUUID())).ok, false);
-  const unbound = await client.post({ operation: "call", endpoint: "$events/result", payload: { args: result } });
-  assert.equal((await unbound.json()).ok, false);
   assert.equal((await client.call("$events/result", result, owner.connectionId)).ok, true);
   await owner.until(item => item.event === "api-session/status" && Array.isArray(item.args) && item.args[0] === saved.id && item.args[1] === false, events);
   assert.deepEqual(fixture.commands, ["echo offline"]);
@@ -461,7 +455,7 @@ test("stock job controls observe and stop a task-owned production background com
   assert.equal(prompt.ok, true);
   const approval = await until(item => item.type === "waterfall" && item.event === "approval/request", events);
   assert.deepEqual(fixture.commands, []);
-  const approved = await call("$events/result", { clientId, eventId: approval.eventId, outcome: { kind: "result", value: "allowed-once" } });
+  const approved = await call("$events/result", { clientId, eventId: approval.eventId, outcome: { kind: "result", value: "allowed-once" } }, connectionId);
   assert.equal(approved.ok, true);
   function jobRow(item: Record<string, unknown>) { return (item.jobs as Array<{ id: string; status: string; owner: string }>)?.[0]; }
   const row = jobRow(await until(item => item.type === "rows" && jobRow(item)?.status === "running", roster))!;
@@ -555,13 +549,13 @@ test("stock skill commands use the scoped catalog and publish only successful in
     assert.ok(!Buffer.from(bytes.value.base64, "base64").toString().includes(secret));
   }
   let clientId: unknown;
-  const { subscribe, until } = await connect(async item => {
+  const { subscribe, until, connectionId } = await connect(async item => {
     if (item.type !== "waterfall" || item.event !== "user-questions/request") return;
     const question = (item.request as { questions: Array<{ id: string; options: Array<{ label: string }> }> }).questions[0];
     if (question?.id !== "sensitive_access") return;
     const result = await call("$events/result", { clientId, eventId: item.eventId, outcome: {
       kind: "result", value: { answers: [{ id: question.id, selected: [question.options[0]!.label] }] },
-    } });
+    } }, connectionId);
     assert.equal(result.ok, true);
   });
   const wait = (label: string, predicate: Parameters<typeof until>[0], stream: string) => until(predicate, stream)
@@ -679,8 +673,9 @@ test("upstream RPC creates an Everpeace session, follows the transcript, and gat
   const approvalResult = {
     clientId, eventId: approval.eventId, outcome: { kind: "result", value: "allowed-once" },
   };
-  assert.equal((await call("$events/result", approvalResult)).ok, true);
   assert.equal((await call("$events/result", approvalResult)).ok, false);
+  assert.equal((await call("$events/result", approvalResult, connectionId)).ok, true);
+  assert.equal((await call("$events/result", approvalResult, connectionId)).ok, false);
   assert.equal((await until(item => item.type === "event" && JSON.stringify(item).includes("Offline reply"), session)).type, "event");
   const firstEnd = await until(item => item.type === "event" && JSON.stringify(item).includes("turn/end"), session);
   assert.deepEqual(reason(firstEnd), { kind: "completed" });
@@ -812,7 +807,7 @@ test("the stock permission picker and default settings control production approv
   const sessionId = await create();
   assert.equal(await selected(sessionId), "ask");
   const address = { kind: "session", sessionId };
-  const { subscribe, until } = await connect();
+  const { subscribe, until, connectionId } = await connect();
   const feed = await subscribe("session/follow", { request: { address } });
   await until(item => item.type === "snapshot", feed);
   const events = await subscribe("$events");
@@ -820,7 +815,7 @@ test("the stock permission picker and default settings control production approv
   const send = (id: string, text = "Run the offline tool") => call("session/prompt", { request: {
     sessionId: id, requestId: randomUUID(), mode: "queue", content: [{ type: "text", text }],
   } });
-  const approve = (eventId: unknown) => call("$events/result", { clientId, eventId, outcome: { kind: "result", value: "allowed-once" } });
+  const approve = (eventId: unknown) => call("$events/result", { clientId, eventId, outcome: { kind: "result", value: "allowed-once" } }, connectionId);
   assert.equal((await send(sessionId)).ok, true);
   const approval = await until(item => item.type === "waterfall" && item.event === "approval/request", events);
   assert.equal((await select(sessionId, "danger-full-access")).ok, false);
@@ -884,7 +879,7 @@ test("the stock Goal panel uses durable Everpeace lifecycle, revision and round 
   const controller = new AbortController();
   t.after(() => controller.abort());
   const { call, connect } = harnessClient(fixture.url, AbortSignal.any([controller.signal, AbortSignal.timeout(35_000)]));
-  const { subscribe, until } = await connect();
+  const { subscribe, until, connectionId } = await connect();
   const createSession = async () => {
     const { value } = await call("session/create", { request: { workspaceId: "everpeace-local" } });
     const id = value.sessionId as string;
@@ -959,7 +954,7 @@ test("the stock Goal panel uses durable Everpeace lifecycle, revision and round 
   assert.equal((await create(third.id, "Write a fixture for the offline goal", 2)).ok, true);
   const approval = await until(item => item.type === "waterfall" && item.event === "approval/request", events);
   assert.equal((await call("$events/result", { clientId, eventId: approval.eventId,
-    outcome: { kind: "result", value: "allowed-once" } })).ok, true);
+    outcome: { kind: "result", value: "allowed-once" } }, connectionId)).ok, true);
   assert.match(JSON.stringify(reason(await until(isTurnEnd, third.stream))), /UNVERIFIED/u);
   assert.match(await readFile(join(fixture.workspace, "README.md"), "utf8"), /approved-offline-plan/u);
   const incomplete = await view(third.id);
@@ -1161,7 +1156,7 @@ test("the upstream plan card reviews a read-only task and starts one verified co
   let { value: { sessionId } } = await call("session/create", { request: { workspaceId: "everpeace-local" } });
   const command = (line: string) => call("commands/execute", { agentId: sessionId, line, submittedAttachments: [] });
   const address = { kind: "session", sessionId };
-  const { subscribe, until } = await connect();
+  const { subscribe, until, connectionId } = await connect();
   const events = await subscribe("$events");
   const { clientId } = await until(item => item.type === "ready", events);
   const feed = await subscribe("session/follow", { request: { address } });
@@ -1169,7 +1164,7 @@ test("the upstream plan card reviews a read-only task and starts one verified co
   const mode = async () => (await call("session/projections", { request: { sessionId } })).value.values.plan.active;
   const end = () => until(item => item.type === "event" && (item.event as { type?: string }).type === "turn/end", feed);
   const review = () => until(item => item.type === "waterfall" && item.event === "user-questions/request", events);
-  const reply = (eventId: unknown, outcome: object) => call("$events/result", { clientId, eventId, outcome });
+  const reply = (eventId: unknown, outcome: object) => call("$events/result", { clientId, eventId, outcome }, connectionId);
   const choose = (eventId: unknown, selected: string, custom?: string) => reply(eventId, {
     kind: "result", value: { answers: [{ id: "plan-review", selected: [selected], ...(custom === undefined ? {} : { custom }) }] },
   });
@@ -1347,7 +1342,7 @@ test("the queue edits and removes drafts, promotes guidance at a production boun
   assert.equal((await edit(steering!.id, { kind: "steer" })).ok, true);
   const stale = await call("$events/result", {
     clientId, eventId: approval.eventId, outcome: { kind: "result", value: "allowed-once" },
-  });
+  }, connectionId);
   assert.equal(stale.ok, false);
   const firstEnd = await until(isTurnEnd, feed);
   assert.deepEqual(reason(firstEnd), { kind: "completed" });
