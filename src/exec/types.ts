@@ -98,7 +98,7 @@ export interface ExecModelRegistry {
 export interface ExecDependencies {
   registry: ExecModelRegistry;
   sessionStore?: SessionStore;
-  loadPermissionPolicy?(workspacePath: string): Promise<PermissionPolicy>;
+  loadPermissionPolicy?(workspacePath: string, options?: { confirmedFullAccess?: true }): Promise<PermissionPolicy>;
   createAgent?(options: ProductionAgentOptions): ProductionAgentHandle;
   createCommandExecutor?(options: ProductionCommandExecutorOptions): ProductionCommandExecutor;
 }

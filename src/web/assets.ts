@@ -2,6 +2,7 @@ import { access, cp, readFile, readdir } from "node:fs/promises";
 import { extname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { HarnessDesktop } from "./harness-desktop.js";
+import { rebrandHarnessAsset } from "./brand.js";
 
 export interface BrowserAssets {
   script: Uint8Array;
@@ -81,7 +82,17 @@ export async function loadHarnessAssets(directory: string): Promise<ReadonlyMap<
     if (!entry.isFile() || !type) continue;
     const file = join(entry.parentPath, entry.name);
     const url = "/" + relative(directory, file).replaceAll("\\", "/");
-    assets.set(url === "/index.html" ? "/" : url, { type, content: await readFile(file) });
+    const route = url === "/index.html" ? "/" : url;
+    let content = rebrandHarnessAsset(route, await readFile(file));
+    if (content && (route === "/harness-plugins.js" || route.endsWith("/dsh-client-ui-permission-presets/client.js"))) {
+      const source = Buffer.from(content).toString("utf8")
+        .replace("const result=await live.command(`/permission ${preset}`)",
+          "const result=await(preset===`danger-full-access`?ctx.remote.permissionPresets.set({sessionId,preset}):live.command(`/permission ${preset}`))")
+        .replace("if(!result.value.matched)throw new Error(`the host offers no /permission command`)",
+          "if(preset!==`danger-full-access`&&!result.value.matched)throw new Error(`the host offers no /permission command`)");
+      content = Buffer.from(source);
+    }
+    if (content) assets.set(route, { type, content });
   }
   assets.set("/everpeace-transport.js", {
     type: browserTypes[".js"]!, content: await loadHarnessTransport(),

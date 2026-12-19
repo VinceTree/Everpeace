@@ -76,7 +76,7 @@ export async function startWebFixture(
   const commandProfiles: string[] = [];
   const taskWorkspaces: string[] = [];
   const mcpAuth = new MemoryAuthStorage();
-  const createWorkbench = () => new WebWorkbench(workspace, "en", {
+  const createWorkbench = (initialWorkspace: string) => new WebWorkbench(initialWorkspace, "en", {
     registry: { async resolveAll() { return { available: [model, second, goModel], missing: [] }; } },
     sessionStore: store,
     async loadPermissionPolicy() { return { mode: permissions, web: false }; },
@@ -208,8 +208,8 @@ export async function startWebFixture(
     const [assets, harnessAssets] = await Promise.all([
       loadBrowserAssets(), typeof harness === "string" ? loadHarnessAssets(harness) : harness,
     ]);
-    const createServer = (initialModel?: string) => startWorkbenchServer(
-      createWorkbench(), assets, initialModel, harnessAssets, new HarnessPreferences(workspace, join(root, "browser")), directoryPicker, desktop,
+    const createServer = (initialModel?: string, initialWorkspace = workspace) => startWorkbenchServer(
+      createWorkbench(initialWorkspace), assets, initialModel, harnessAssets, new HarnessPreferences(initialWorkspace, join(root, "browser")), directoryPicker, desktop,
     );
     const server = await createServer(initialModel);
     return {

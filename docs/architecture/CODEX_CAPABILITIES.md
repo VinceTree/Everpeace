@@ -47,7 +47,7 @@ stdio 的宿主进程启动与 MCP tool-call 审批是独立权限边界。默�
 
 [信任存储](../../src/mcp/trust.ts)在平台用户配置目录保存 `mcp-trust.json` schema v1，记录规范化工作区、服务名、授权种类和 HMAC 指纹；密钥仅通过 AuthStorage/keyring 保存。fingerprint 包含 transport、实际解析的 command、args、cwd 和冻结的完整环境，HTTP 例外绑定完整 URL、header 来源和实际凭据。项目配置不能授予信任，Session 也不恢复授权。文件读写使用跨进程锁和原子替换；坏文件、丢失密钥、keyring 或写入异常均不能自动放行。审批提交及落盘前重读配置并核对预览指纹、存储 revision 与 runtime generation。确认取消不授予权限。
 
-启动、自动重连、目录准备及工具派发检查当前配置和授权；stdio 与本机 HTTP 未信任时是 `trust_required`，不进入自动重试。`/mcp revoke <server>` 先使当前 callable/binding 失效，取消初始化、计时器和活动调用，再等待关闭和持久撤销。其他进程的撤销在下一次检查时生效，不声称可以即时终止另一进程已经运行的程序。`full-access` 和普通 MCP tool-call 批准不能授予启动权限。非交互 CLI/SDK 在模型请求前以 `interaction_required`、`mcp_start`/`mcp_http` 返回。终端交互任务提示使用 `/mcp`。网页工作台在任务内询问是否使用模型和已可用的工具继续。等待授权的服务仍由 MCP runtime 拦截，选择仅作用于当前任务，授权管理仍使用终端 `/mcp`。
+启动、自动重连、目录准备及工具派发检查当前配置和授权。stdio 与本机 HTTP 未信任时是 `trust_required`，等待用户授权。`/mcp revoke <server>` 先使当前 callable/binding 失效，取消初始化、计时器和活动调用，再等待关闭和持久撤销。其他进程的撤销在下一次检查时生效。`full-access` 和普通 MCP tool-call 批准不能授予启动权限。非交互 CLI/SDK 在模型请求前以 `interaction_required`、`mcp_start`/`mcp_http` 返回。终端交互任务提示使用 `/mcp`。网页任务准备时自动启动已启用且获信任的服务，等待授权的服务由 MCP runtime 拦截，普通任务直接使用已可用的工具。启动授权通过终端 `/mcp` 管理。
 
 非回环 HTTP 无论凭据是否存在均拒绝；HTTPS 保留证书校验，允许公网与内网端点。HTTP 只对字面 `127.0.0.0/8`、`::1` 和固定连接到回环的 `localhost` 提供单独批准，其他域名即使 DNS 返回回环也不获得例外。[MCP HTTP 客户端](../../src/mcp/http.ts)使用 transport 自有 dispatcher，适配长期 SSE；SDK 初始化、POST、GET/SSE/恢复、DELETE 共用自定义 fetch，所有 3xx 都释放响应并拒绝下一跳。禁止 URL 内嵌凭据和 fragment。Header 和 stdio 环境在获准连接前冻结，参数、header 值、URL 路径/查询和内部异常不直接进入 UI 或诊断。生产仍不接入 OAuth。
 

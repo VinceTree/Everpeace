@@ -100,7 +100,7 @@ function selectionFor(state: WebState, session: WebSession, teamEnabled = false)
     modelSelection: model ? { next: selection(model) } : {},
     title: session.blank ? null : session.title,
     plan: { active: state.planSessions.includes(session.id), pending: false },
-    permissions: { currentValue: webPermissionMode(state.permissionCap, session.permissionMode) },
+    permissions: { currentValue: session.fullAccess ? "danger-full-access" : webPermissionMode(state.permissionCap, session.permissionMode) },
     agentTeam: { enabled: teamEnabled || session.team !== undefined, tasks: teamTasks },
     goal: session.goal ? goalProjection(session.goal, session.goalRevision ?? 1, state.language) : null,
     inbox,
@@ -321,6 +321,7 @@ class AssistantDelivery {
 export class HarnessBridge {
   readonly #submissions = new Map<string, Promise<void>>();
   readonly #eventClients = new Map<string, { signal: AbortSignal; delivered: Map<string, string> }>();
+  readonly #fullAccessReceipts = new WeakMap<AbortSignal, { sessionId: string; id: string; revision: string; expires: number }>();
   readonly #settingsListeners = new Set<() => void>();
   readonly #workspaceListeners = new Set<() => void>();
   readonly #journals = new WeakMap<AbortSignal, Set<SessionJournal>>();
@@ -336,6 +337,7 @@ export class HarnessBridge {
     public registeredAt: string,
     private readonly projection: { cursor: number },
     private readonly settingsCap: () => Promise<WebPermissionMode>,
+    private readonly allowsFullAccess: () => Promise<boolean>,
   ) {
     this.#files = new HarnessFiles(workbench);
     this.#input = new HarnessInput(workbench);
@@ -350,6 +352,10 @@ export class HarnessBridge {
   async initialize() { this.#sidebar = await this.preferences.sidebar.read(); await this.#schedule.initialize(); }
 
   close(): void { this.#schedule.close(); }
+
+  scheduledTasks() { return this.#schedule.catalog(); }
+
+  deleteInactiveScheduledTasks() { return this.#schedule.deleteInactive(); }
 
   async #scheduleCall<T>(operation: () => Promise<T>): Promise<T> {
     try { return await operation(); }
@@ -569,6 +575,27 @@ export class HarnessBridge {
     return { currentValue: await this.workbench.selectPermissionMode(sessionId, preset, signal) };
   }
 
+  async #selectFullAccess(sessionId: string, confirmation: unknown, signal?: AbortSignal, connection?: AbortSignal) {
+    this.#requireUnarchived(sessionId);
+    if (!connection || connection.aborted) throw new WebRequestError(403, "Connect this tab before selecting full access", "permission/preset-unavailable");
+    if (confirmation === undefined) {
+      const current = await this.workbench.fullAccessPolicy();
+      signal?.throwIfAborted();
+      if (!current) throw new WebRequestError(403, "The workspace policy limits full access", "permission/preset-unavailable");
+      const id = randomUUID();
+      this.#fullAccessReceipts.set(connection, { sessionId, id, revision: current.revision, expires: Date.now() + 30_000 });
+      throw new WebRequestError(409, "Confirm full access for this session", "permission/confirm-full-access", { confirmation: id });
+    }
+    const pending = this.#fullAccessReceipts.get(connection);
+    if (!pending || pending.id !== confirmation || pending.sessionId !== sessionId || pending.expires < Date.now()) {
+      throw new WebRequestError(409, "The full-access confirmation expired", "permission/preset-unavailable");
+    }
+    this.#fullAccessReceipts.delete(connection);
+    const lifetime = signal ? AbortSignal.any([signal, connection]) : connection;
+    await this.workbench.enableFullAccess(sessionId, pending.revision, lifetime);
+    return { currentValue: "danger-full-access" };
+  }
+
   async #permissionCatalog() {
     const cap = await this.settingsCap();
     const { language } = this.workbench.snapshot();
@@ -576,7 +603,10 @@ export class HarnessBridge {
       value, name: uiText(`web.permission.${value}`, {}, language),
       description: uiText(`web.permission.${value}.detail`, {}, language),
     }));
-    return { options, defaultOptions: options, defaultPreset: await this.preferences.permissionDefault(cap) };
+    const fullAccess = await this.allowsFullAccess() ? [{
+      value: "danger-full-access", name: uiText("m13e095073257", {}, language), description: uiText("m48de72f123e3", {}, language),
+    }] : [];
+    return { options: [...options, ...fullAccess], defaultOptions: options, defaultPreset: await this.preferences.permissionDefault(cap) };
   }
 
   async #submitPrompt(args: Record<string, unknown>, signal?: AbortSignal) {
@@ -721,7 +751,9 @@ export class HarnessBridge {
       case "dynamicCordisRunner/syncInspectManifest": return null;
       case "dynamicCordisRunner/inventory": return [];
       case "permissionPresets/catalog": return this.#permissionCatalog();
-      case "permissionPresets/set": return this.#selectPermission(stringValue(args, "sessionId"), args.preset, signal);
+      case "permissionPresets/set": return args.preset === "danger-full-access"
+        ? this.#selectFullAccess(stringValue(args, "sessionId"), inputRecord(payload).confirmation, signal, connection)
+        : this.#selectPermission(stringValue(args, "sessionId"), args.preset, signal);
       case "agentTeams/setEnabled": {
         const sessionId = stringValue(args, "agentId");
         this.#requireUnarchived(sessionId);

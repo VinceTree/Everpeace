@@ -7,7 +7,7 @@ import { GoalRuntime, type GoalCreateInput } from "../goal/runtime.js";
 import type { UiLanguage } from "../localization/language.js";
 import { uiText } from "../localization/messages.js";
 import { normalizeWorkspacePath } from "../memory/learned-memory.js";
-import { loadPermissionPolicy, webPermissionMode, type WebPermissionMode } from "../permissions/policy.js";
+import { loadPermissionPolicy, permissionPolicyRevision, webPermissionMode, webPermissionPolicy, type WebPermissionMode } from "../permissions/policy.js";
 import { normalizePlanReview, type PlanReviewDecision } from "../plan/runtime.js";
 import { defaultModelRequestSettings, providerKind, resolveProviderCapabilities } from "../providers/capabilities.js";
 import { getProviderDefinition, openCodeGoModelsUrl, supportsResponsesImages } from "../providers/openai-compatible.js";
@@ -110,6 +110,7 @@ export class WebWorkbench {
   readonly #inboxHolds = new Set<string>();
   readonly #active = new Map<string | null, ActiveTurn>();
   readonly #teamSessions = new Set<string>();
+  readonly #fullAccessSessions = new Map<string, string>();
   #inboxOperation: Promise<unknown> = Promise.resolve();
   #preferredNewSessionModelId: string | undefined;
   #defaultModelId: string | null = null;
@@ -129,7 +130,11 @@ export class WebWorkbench {
   }
 
   async initialize(initialModel?: string): Promise<void> {
-    const [, models] = await Promise.all([this.#refreshSessions(), this.#refreshModels(), this.refreshPermissionCap()]);
+    const [models] = await Promise.all([
+      this.#refreshModels(),
+      this.workspace ? this.#refreshSessions() : undefined,
+      this.workspace ? this.refreshPermissionCap() : undefined,
+    ]);
     this.#preferredNewSessionModelId = initialModel === undefined ? undefined : selectExecModel(models, initialModel).model.id;
     this.#defaultModelId = this.#preferredNewSessionModelId ?? this.#state.models[0]?.id ?? null;
     this.#state.modelId = this.#defaultModelId;
@@ -153,7 +158,7 @@ export class WebWorkbench {
     const readPolicy = this.#dependencies.loadPermissionPolicy ?? loadPermissionPolicy;
     return new WebWorkbench(workspace, this.#state.language, {
       ...this.#dependencies, sessionStore: this.#store,
-      async loadPermissionPolicy(path) { await verify(); return readPolicy(path); },
+      async loadPermissionPolicy(path, options) { await verify(); return readPolicy(path, options); },
     });
   }
 
@@ -169,6 +174,7 @@ export class WebWorkbench {
     return {
       session: {
         ...sessionView(loaded.summary),
+        ...(this.#fullAccessSessions.has(id) ? { fullAccess: true } : {}),
         blank: loaded.summary.title_pending && !loaded.timeline.some(entry => entry.kind === "user"),
       },
       timeline: loaded.timeline.flatMap(entry => entry.kind === "status" ? [] : [messageView(entry)]),
@@ -184,7 +190,7 @@ export class WebWorkbench {
   requireSession(id: string): WebSession {
     const session = this.#state.sessions.find(item => item.id === id);
     if (!session) throw new WebRequestError(404, "Session is unavailable in this workspace");
-    return session;
+    return this.#fullAccessSessions.has(id) ? { ...session, fullAccess: true } : session;
   }
 
   async setTeamEnabled(sessionId: string, enabled: boolean): Promise<{ enabled: boolean }> {
@@ -318,6 +324,26 @@ export class WebWorkbench {
     return cap;
   }
 
+  async fullAccessPolicy() {
+    const read = this.#dependencies.loadPermissionPolicy ?? loadPermissionPolicy;
+    const [base, policy] = await Promise.all([
+      read(this.workspace), read(this.workspace, { confirmedFullAccess: true }),
+    ]);
+    return policy.mode === "full-access" && policy.shellNetwork !== "deny"
+      ? { policy, revision: `${permissionPolicyRevision(base)}:${permissionPolicyRevision(policy)}` }
+      : undefined;
+  }
+
+  async enableFullAccess(sessionId: string, revision: string, signal?: AbortSignal): Promise<void> {
+    await this.#withSessionQuiesced(sessionId, new InteractivePermissionChangeError(), async () => {
+      const current = await this.fullAccessPolicy();
+      signal?.throwIfAborted();
+      if (!current || current.revision !== revision) throw new WebRequestError(409, "The workspace policy changed. Confirm full access again.", "permission/preset-unavailable");
+      this.#fullAccessSessions.set(sessionId, revision);
+      this.#stateChanged();
+    });
+  }
+
   async selectPermissionMode(sessionId: string, mode: WebPermissionMode, signal?: AbortSignal): Promise<WebPermissionMode> {
     const check = async () => {
       const cap = await this.refreshPermissionCap();
@@ -331,10 +357,11 @@ export class WebWorkbench {
     this.requireSession(sessionId);
     if (this.#closing || this.#inboxHolds.has(sessionId)) throw this.#sessionActive(sessionId);
     const cap = await check();
-    if ((this.requireSession(sessionId).permissionMode ?? cap) === mode) return mode;
+    if (!this.#fullAccessSessions.has(sessionId) && (this.requireSession(sessionId).permissionMode ?? cap) === mode) return mode;
     await this.#withSessionQuiesced(sessionId, new InteractivePermissionChangeError(), async () => {
       await check();
       await this.#store.setWebPermissionMode(sessionId, mode);
+      this.#fullAccessSessions.delete(sessionId);
       await this.#refreshSessions();
       this.#stateChanged();
     });
@@ -705,12 +732,22 @@ export class WebWorkbench {
     const { sessionId, modelId } = active;
     const titleInput = prompt.trim() || data.uploadedFiles?.[0]?.name || "";
     let continueQueue = false;
-    let proceedWithoutUntrustedMcp = false;
     try {
       if (sessionId === null) active.history = [];
+      const fullAccess = sessionId ? this.#fullAccessSessions.get(sessionId) : undefined;
+      const dependencies: ExecDependencies = !fullAccess ? this.#dependencies : {
+        ...this.#dependencies,
+        loadPermissionPolicy: async workspace => {
+          const current = await this.fullAccessPolicy();
+          if (current?.revision === fullAccess && sessionId && this.#fullAccessSessions.get(sessionId) === fullAccess) return current.policy;
+          if (sessionId && this.#fullAccessSessions.delete(sessionId)) this.#stateChanged();
+          return webPermissionPolicy(await (this.#dependencies.loadPermissionPolicy ?? loadPermissionPolicy)(workspace));
+        },
+      };
       const result = await runInteractiveTask({
         ...data,
         plan,
+        ...(fullAccess ? { fullAccessConfirmed: true } : {}),
         prompt, workspacePath: this.#state.workspace, signal: active.controller.signal,
         ...(sessionId ? { resume: sessionId } : {}),
         ...(modelId ? { model: modelId } : {}),
@@ -732,27 +769,15 @@ export class WebWorkbench {
           });
           this.#stateChanged();
         },
-      }, this.#dependencies, {
+      }, dependencies, {
         backgroundJobs: this.jobs.observer(() => active.sessionId),
         confirm: async (_kind, tool, text, signal) => (await this.#ask(active, { kind: "approval", tool, prompt: text }, signal)) === true,
         skillInput: text => {
           const name = /^\/([^\s]+)/u.exec(text.trimStart())?.[1];
           return name && skillName.test(name) && !harnessCommandNames.has(name) ? { text, slashName: name } : { text };
         },
-        confirmWithoutUntrustedMcp: async signal => {
-          if (proceedWithoutUntrustedMcp) return true;
-          const language = this.#state.language;
-          const proceed = uiText("web.mcp.continue", {}, language);
-          const answer = await this.#ask(active, { kind: "question", questions: [{
-            id: "mcp_startup", header: "MCP", question: uiText("web.mcp.pendingTrust", {}, language),
-            options: [
-              { label: proceed, description: uiText("web.mcp.continue.detail", {}, language) },
-              { label: uiText("web.mcp.stop", {}, language), description: uiText("web.mcp.stop.detail", {}, language) },
-            ],
-          }] }, signal);
-          proceedWithoutUntrustedMcp = typeof answer !== "boolean" && answer.mcp_startup === proceed;
-          return proceedWithoutUntrustedMcp;
-        },
+        // MCP starts trusted services itself. An untrusted optional server does not block the browser task.
+        confirmWithoutUntrustedMcp: async signal => { signal?.throwIfAborted(); return true; },
         ask: async ({ questions }, signal) => {
           const view = questions.map(question => ({
             ...question, question: visible(question.question), header: visible(question.header),
@@ -961,7 +986,8 @@ export class WebWorkbench {
     }));
     const active = this.#active.get(this.#state.sessionId);
     return {
-      ...this.#state, sessions: [...this.#state.sessions], timeline: [...(active?.history ?? this.#state.timeline)],
+      ...this.#state, sessions: this.#state.sessions.map(session => this.#fullAccessSessions.has(session.id) ? { ...session, fullAccess: true } : session),
+      timeline: [...(active?.history ?? this.#state.timeline)],
       turn: active ? this.#publicTurn(active.view) : null,
       turns: Object.fromEntries([...this.#active.values()].flatMap(({ sessionId, view: { id, stopping, interaction } }) =>
         sessionId ? [[sessionId, { id, stopping, interaction }]] : [])),

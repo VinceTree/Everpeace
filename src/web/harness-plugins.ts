@@ -57,7 +57,7 @@ export class HarnessPluginManager {
   readonly #store: UserSettingsStore<PluginProfile>;
 
   constructor(settingsDirectory: string, workspace: string) {
-    const digest = createHash("sha256").update(normalizeWorkspacePath(workspace)).digest("hex").slice(0, 24);
+    const digest = createHash("sha256").update(workspace ? normalizeWorkspacePath(workspace) : "").digest("hex").slice(0, 24);
     this.#store = new UserSettingsStore(`browser-plugins-${digest}.json`, isProfile, emptyProfile, join(settingsDirectory, `browser-plugins-${digest}.json`));
   }
 
