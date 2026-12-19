@@ -113,6 +113,8 @@ import { RequestAttemptLedger, type RequestPurpose } from "./request-attempt-led
 import { RequestExecutor } from "./request-executor.js";
 import {
   userMessageWithAttachments,
+  projectInputFiles,
+  type ReadInputFile,
   type PromptAttachment,
 } from "./file-attachments.js";
 import { inputImageReferences, projectInputImages, type ReadInputImage } from "./input-images.js";
@@ -241,6 +243,7 @@ export interface ReactAgentOptions {
   contextWindow?: number | null;
   providerCapabilities?: ProviderCapabilities;
   readInputImage?: ReadInputImage;
+  readInputFile?: ReadInputFile;
   requestSettings?: ModelRequestSettings;
   initialContextTokens?: number | null;
   onHistoryAppend?(items: readonly Record<string, unknown>[]): Promise<void>;
@@ -622,6 +625,7 @@ export class ReactAgent {
   readonly #beforeTask: ReactAgentOptions["beforeTask"];
   readonly #beforeRequest: ReactAgentOptions["beforeRequest"];
   readonly #readInputImage: ReadInputImage | undefined;
+  readonly #readInputFile: ReadInputFile | undefined;
   readonly #sharedPerformance: TaskPerformance | undefined;
   #unledgerAttempt = 0;
   #activeProviderRequests = 0;
@@ -633,6 +637,7 @@ export class ReactAgent {
     this.#beforeTask = options.beforeTask;
     this.#beforeRequest = options.beforeRequest;
     this.#readInputImage = options.readInputImage;
+    this.#readInputFile = options.readInputFile;
     this.#sharedPerformance = options.sharedPerformance;
     this.#onEvent = (event) => {
       const revision = event.type === "tool_finished" && event.call.name === "read_file" ? (() => {
@@ -2148,7 +2153,8 @@ export class ReactAgent {
     advancedPromptCache: boolean,
     recoveryBudget: { remaining: number },
   ): Promise<AgentResponse> {
-    const wireInput = await projectInputImages(input, this.#readInputImage, signal);
+    const wireImages = await projectInputImages(input, this.#readInputImage, signal);
+    const wireInput = await projectInputFiles(wireImages, this.#readInputFile, signal);
     const { snapshot, cacheOptions } = this.#buildRequestSnapshot(wireInput, advancedPromptCache);
     const params = snapshot.request as Record<string, unknown>;
     this.#requestReservation = Buffer.byteLength(JSON.stringify(params)) + 1024;

@@ -104,9 +104,17 @@ Object.assign(globalThis, {
   __DSH_TRANSPORT__: {
     rpc: {
       async call(_channel: string, endpoint: string, payload: unknown, signal?: AbortSignal) {
-        const response = await remote({ operation: "call", endpoint, payload, connectionId: connection?.id }, signal);
+        const request = { operation: "call", endpoint, payload, connectionId: connection?.id };
+        const response = await remote(request, signal);
         if (!response.ok) throw new Error(`Everpeace rejected ${endpoint} (${response.status})`);
-        const result = await response.json() as { ok: boolean; value?: unknown };
+        const result = await response.json() as { ok: boolean; value?: unknown; error?: { code?: string; details?: { confirmation?: string } } };
+        if (endpoint === "permissionPresets/set" && result.error?.code === "permission/confirm-full-access" &&
+            typeof result.error.details?.confirmation === "string" && payload && typeof payload === "object") {
+          // The upstream permission picker sends this action after its acknowledgement dialog.
+          const confirmed = await remote({ ...request, payload: { ...payload, confirmation: result.error.details.confirmation } }, signal);
+          if (!confirmed.ok) throw new Error(`Everpeace rejected ${endpoint} (${confirmed.status})`);
+          return confirmed.json();
+        }
         if (endpoint === "workspaceFiles/readBytes" && result.ok) {
           const { base64, ...metadata } = result.value as { base64: string };
           return { ...result, value: { ...metadata, data: Uint8Array.from(atob(base64), char => char.charCodeAt(0)) } };

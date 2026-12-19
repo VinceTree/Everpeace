@@ -2,6 +2,8 @@
 
 固定 Go／DeepSeek 的全量 LongMemEval-S、三组消融、72 项编码 pilot 与恢复入口见 [Memory 批量评测](benchmark/MEMORY_BATCH.md)。
 
+跨数据集的下载准备、完整问答覆盖、Bash 轮批次执行、暂停与恢复见 [Memory Suite](benchmark/MEMORY_SUITE.md)。该队列使用独立的共享历史建库协议，并明确保留未接入项目与评分差异。
+
 已有证据的离线复算、信息丢失案例及记忆组件／完整 harness 分层对标见 [Memory 差距分析](benchmark/MEMORY_GAP_ANALYSIS.md)。独立快照不改 campaign，失败与 unknown 保留，运行前缀不外推全量成绩，外部自报成绩不与当前模型直接排名。
 
 后续 [事实保留优化](benchmark/MEMORY_FACT_PRESERVATION.md) 提供离线 prepare／verify、整组历史划分、候选重放和合成任务。准备包无 live 执行能力，不继承旧批次预算，也不证明生产集成或模型效果。

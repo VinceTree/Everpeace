@@ -1,0 +1,704 @@
+{
+  "schema": 1,
+  "kind": "memory-wide-100-development",
+  "startedAt": "2026-11-05T07:16:09.394Z",
+  "endedAt": "2026-11-05T15:47:08.660Z",
+  "method": {
+    "questions": 100,
+    "uniqueProjectedHistories": 100,
+    "profiles": [
+      "original",
+      "preference",
+      "evidence-preference"
+    ],
+    "repetitionsPerProfile": 1,
+    "publicAnswersPlanned": 300,
+    "smokeAnswersPlanned": 30,
+    "seed": 16716,
+    "seedPurpose": "Scheduling, not model determinism",
+    "holdoutQuestionsExcluded": 120,
+    "holdoutHistoryHashOverlap": 0,
+    "priorStudiedQuestions": 45,
+    "reusedCompleteLibraries": 11,
+    "newLibraryAttempts": 89,
+    "partialExcluded": [
+      "a3045048"
+    ],
+    "tokenBudget": null,
+    "servicePolicy": "cooldown-unrun",
+    "failedRequestsRetried": 0,
+    "labels": "Selection and history projection frozen before grader inputs; extraction and readers never receive answers, type labels or gold sources. Each successful new library produces one shared context for all three readers.",
+    "scope": "Development/unused descriptive test; no holdout, blind-test, independent-sample or external harness equivalence claim."
+  },
+  "settings": {
+    "model": "deepseek-v4.1-flash",
+    "provider": "local Go registration",
+    "readerReasoning": "high",
+    "readerOutput": 32768,
+    "selectionReasoning": "high",
+    "selectionOutput": 4096,
+    "extractReasoning": "none",
+    "extractOutput": 4096,
+    "judgeReasoning": "none",
+    "judgeOutput": 16,
+    "maximumConcurrency": 2,
+    "retrieval": "semantic-protected-bge-mmr",
+    "bodyCharacterBudget": 8000
+  },
+  "sourceIdentities": [
+    {
+      "sourceDigest": "357bd3d35a31ed0970f23a2cd4a9ce597de12bdd02de4795668da0cba93adea2",
+      "buildDigest": "84a5b893cbc9d3c23920dd963839fcdc5b3bf391cd16ec09cd71343499b48f45",
+      "node": "v22.19.0"
+    },
+    {
+      "sourceDigest": "582d75b7f87022bfd652c163f5ff0bb47d7e8e1365a4e0ae9c24e8df138c706a",
+      "buildDigest": "7bbdfb436bd463ceccdf7044841705bf4ae49da9e47c2704ca7e13bb8f65f7f6",
+      "node": "v22.19.0"
+    }
+  ],
+  "identityNote": "Only the wide evaluator changed between batches to classify truncated extraction as sample failure and explicitly continue untouched histories. Reader, extractor, retrieval and encoder source bytes stayed identical. Old results, failures and unknown usage are retained.",
+  "coverage": {
+    "plannedQuestions": 100,
+    "withAnyResult": 100,
+    "withAnyCompletedAnswer": 42,
+    "withAllThreeCompletedAnswers": 36,
+    "withAllThreeCorrectAnswers": 28,
+    "withNoCompletedAnswer": 58,
+    "publicHypothesesSaved": 121,
+    "answerSavedButNotGraded": 1,
+    "questionsWithAnyAnswerText": 42,
+    "readerServiceFailureStages": {
+      "answer": 10,
+      "evidence": 1,
+      "judge": 1
+    }
+  },
+  "publicStatus": {
+    "planned": 300,
+    "completed": 120,
+    "failed": 180,
+    "skipped": 0
+  },
+  "smoke": {
+    "planned": 30,
+    "correct": 30
+  },
+  "groups": [
+    {
+      "profile": "original",
+      "splits": [
+        {
+          "split": "all",
+          "planned": 100,
+          "completed": 41,
+          "correct": 33,
+          "failed": 59,
+          "skipped": 0
+        },
+        {
+          "split": "new-89",
+          "planned": 89,
+          "completed": 30,
+          "correct": 23,
+          "failed": 59,
+          "skipped": 0
+        },
+        {
+          "split": "reused-11",
+          "planned": 11,
+          "completed": 11,
+          "correct": 10,
+          "failed": 0,
+          "skipped": 0
+        }
+      ]
+    },
+    {
+      "profile": "preference",
+      "splits": [
+        {
+          "split": "all",
+          "planned": 100,
+          "completed": 39,
+          "correct": 32,
+          "failed": 61,
+          "skipped": 0
+        },
+        {
+          "split": "new-89",
+          "planned": 89,
+          "completed": 29,
+          "correct": 23,
+          "failed": 60,
+          "skipped": 0
+        },
+        {
+          "split": "reused-11",
+          "planned": 11,
+          "completed": 10,
+          "correct": 9,
+          "failed": 1,
+          "skipped": 0
+        }
+      ]
+    },
+    {
+      "profile": "evidence-preference",
+      "splits": [
+        {
+          "split": "all",
+          "planned": 100,
+          "completed": 40,
+          "correct": 35,
+          "failed": 60,
+          "skipped": 0
+        },
+        {
+          "split": "new-89",
+          "planned": 89,
+          "completed": 29,
+          "correct": 24,
+          "failed": 60,
+          "skipped": 0
+        },
+        {
+          "split": "reused-11",
+          "planned": 11,
+          "completed": 11,
+          "correct": 11,
+          "failed": 0,
+          "skipped": 0
+        }
+      ]
+    }
+  ],
+  "byType": [
+    {
+      "type": "single-session-user",
+      "profiles": [
+        {
+          "profile": "original",
+          "planned": 18,
+          "correct": 9,
+          "completed": 9,
+          "failed": 9,
+          "skipped": 0
+        },
+        {
+          "profile": "preference",
+          "planned": 18,
+          "correct": 9,
+          "completed": 9,
+          "failed": 9,
+          "skipped": 0
+        },
+        {
+          "profile": "evidence-preference",
+          "planned": 18,
+          "correct": 9,
+          "completed": 9,
+          "failed": 9,
+          "skipped": 0
+        }
+      ]
+    },
+    {
+      "type": "single-session-assistant",
+      "profiles": [
+        {
+          "profile": "original",
+          "planned": 18,
+          "correct": 5,
+          "completed": 6,
+          "failed": 12,
+          "skipped": 0
+        },
+        {
+          "profile": "preference",
+          "planned": 18,
+          "correct": 5,
+          "completed": 5,
+          "failed": 13,
+          "skipped": 0
+        },
+        {
+          "profile": "evidence-preference",
+          "planned": 18,
+          "correct": 5,
+          "completed": 6,
+          "failed": 12,
+          "skipped": 0
+        }
+      ]
+    },
+    {
+      "type": "single-session-preference",
+      "profiles": [
+        {
+          "profile": "original",
+          "planned": 10,
+          "correct": 3,
+          "completed": 6,
+          "failed": 4,
+          "skipped": 0
+        },
+        {
+          "profile": "preference",
+          "planned": 10,
+          "correct": 3,
+          "completed": 6,
+          "failed": 4,
+          "skipped": 0
+        },
+        {
+          "profile": "evidence-preference",
+          "planned": 10,
+          "correct": 4,
+          "completed": 4,
+          "failed": 6,
+          "skipped": 0
+        }
+      ]
+    },
+    {
+      "type": "temporal-reasoning",
+      "profiles": [
+        {
+          "profile": "original",
+          "planned": 18,
+          "correct": 5,
+          "completed": 5,
+          "failed": 13,
+          "skipped": 0
+        },
+        {
+          "profile": "preference",
+          "planned": 18,
+          "correct": 5,
+          "completed": 5,
+          "failed": 13,
+          "skipped": 0
+        },
+        {
+          "profile": "evidence-preference",
+          "planned": 18,
+          "correct": 5,
+          "completed": 5,
+          "failed": 13,
+          "skipped": 0
+        }
+      ]
+    },
+    {
+      "type": "knowledge-update",
+      "profiles": [
+        {
+          "profile": "original",
+          "planned": 18,
+          "correct": 6,
+          "completed": 6,
+          "failed": 12,
+          "skipped": 0
+        },
+        {
+          "profile": "preference",
+          "planned": 18,
+          "correct": 5,
+          "completed": 5,
+          "failed": 13,
+          "skipped": 0
+        },
+        {
+          "profile": "evidence-preference",
+          "planned": 18,
+          "correct": 7,
+          "completed": 7,
+          "failed": 11,
+          "skipped": 0
+        }
+      ]
+    },
+    {
+      "type": "multi-session",
+      "profiles": [
+        {
+          "profile": "original",
+          "planned": 18,
+          "correct": 5,
+          "completed": 9,
+          "failed": 9,
+          "skipped": 0
+        },
+        {
+          "profile": "preference",
+          "planned": 18,
+          "correct": 5,
+          "completed": 9,
+          "failed": 9,
+          "skipped": 0
+        },
+        {
+          "profile": "evidence-preference",
+          "planned": 18,
+          "correct": 5,
+          "completed": 9,
+          "failed": 9,
+          "skipped": 0
+        }
+      ]
+    }
+  ],
+  "paired": [
+    {
+      "profile": "preference",
+      "bothCompleted": 38,
+      "gains": [
+        "561fabcd"
+      ],
+      "regressions": [],
+      "incompletePairs": 62
+    },
+    {
+      "profile": "evidence-preference",
+      "bothCompleted": 39,
+      "gains": [
+        "57f827a0",
+        "0a34ad58",
+        "06f04340"
+      ],
+      "regressions": [],
+      "incompletePairs": 61
+    }
+  ],
+  "builds": {
+    "newPlanned": 89,
+    "newCompleted": 33,
+    "newFailed": 56,
+    "reused": 11,
+    "failureCategories": {
+      "service": 48,
+      "output_incomplete": 2,
+      "other_or_campaign_stop": 1,
+      "extraction_format": 5
+    },
+    "sourceNote": "A source hit or library completion is not a necessary-fact hit; no complete fact-level recall audit was performed for the new questions."
+  },
+  "usage": {
+    "requests": 3141,
+    "input": 8416552,
+    "output": 3005766,
+    "unknown": 60,
+    "pending": 0,
+    "knownTokens": 11422318,
+    "attempts": 3141,
+    "maxAttemptsPerRequest": 1,
+    "billingComplete": false
+  },
+  "firstBatchUsage": {
+    "requests": 979,
+    "input": 2478545,
+    "output": 862674,
+    "unknown": 20,
+    "pending": 0
+  },
+  "continuationUsage": {
+    "requests": 2162,
+    "input": 5938007,
+    "output": 2143092,
+    "unknown": 40,
+    "pending": 0
+  },
+  "phases": {
+    "extract": {
+      "requests": 2775,
+      "input": 7946436,
+      "output": 2934066,
+      "unknown": 48,
+      "pending": 0
+    },
+    "evidence": {
+      "requests": 54,
+      "input": 126546,
+      "output": 27591,
+      "unknown": 1,
+      "pending": 0
+    },
+    "answer": {
+      "requests": 161,
+      "input": 312406,
+      "output": 43959,
+      "unknown": 10,
+      "pending": 0
+    },
+    "judge": {
+      "requests": 151,
+      "input": 31164,
+      "output": 150,
+      "unknown": 1,
+      "pending": 0
+    }
+  },
+  "publicFlowAndJudgeTokens": {
+    "original": {
+      "flow": 109920,
+      "judge": 8358
+    },
+    "preference": {
+      "flow": 112383,
+      "judge": 8375
+    },
+    "evidence-preference": {
+      "flow": 264853,
+      "judge": 7869
+    }
+  },
+  "pairedFlowTokens": [
+    {
+      "profile": "preference",
+      "bothCompleted": 38,
+      "originalFlowTokens": 102007,
+      "candidateFlowTokens": 109737,
+      "ratio": 1.0757791131981138
+    },
+    {
+      "profile": "evidence-preference",
+      "bothCompleted": 39,
+      "originalFlowTokens": 103812,
+      "candidateFlowTokens": 242518,
+      "ratio": 2.336126844680769
+    }
+  ],
+  "latency": {
+    "original": {
+      "n": 41,
+      "meanMs": 16221.323209756283,
+      "medianMs": 12071.25,
+      "p95NearestRankMs": 27658.74400000088
+    },
+    "preference": {
+      "n": 39,
+      "meanMs": 13424.902469230577,
+      "medianMs": 12043.345900000073,
+      "p95NearestRankMs": 26846.459799999953
+    },
+    "evidence-preference": {
+      "n": 40,
+      "meanMs": 26049.463402499914,
+      "medianMs": 20002.186899999942,
+      "p95NearestRankMs": 74993.46479999996
+    }
+  },
+  "latencyNote": "Completed reader rows include evidence selection, answer, judge, identity checks and service waits; not pure model latency.",
+  "localEncoding": {
+    "newContexts": 33,
+    "elapsedMsSum": 451173.97080000036,
+    "userCpuMicrosSum": 5159622000,
+    "systemCpuMicrosSum": 39004000,
+    "maxSampleRssBytes": 516378624,
+    "note": "Only newly encoded successful stores; inherited eleven traces excluded. CPU deltas overlap other process work and RSS is sampled, not a measured peak. Model loading, failures without a saved trace and embedding-cache reuse are not isolated."
+  },
+  "modelRunWallSecondsByBatch": [
+    9823.074,
+    19766.515
+  ],
+  "servicePauses": 60,
+  "preferenceAudit": {
+    "reviewer": "agent",
+    "humanReviewed": false,
+    "postHoc": true,
+    "automaticScoresModified": false,
+    "answersAudited": 9,
+    "strictPass": 0,
+    "cases": [
+      {
+        "questionId": "57f827a0",
+        "necessaryFactsInStore": true,
+        "necessaryFactsInContext": [
+          true
+        ],
+        "rows": [
+          {
+            "key": "qa:57f827a0:evidence-preference",
+            "profile": "evidence-preference",
+            "autoCorrect": true,
+            "answerSHA256": "0ab9abc8d15266e78ddb4e19dd5655abba7ed2804db604f4124e58cd62bf2693",
+            "contextSHA256": "a12d96029f395218f1e5d3d3226762f2fe437a7fbd9cae7771ce01851e54aca6",
+            "checks": {
+              "replacementPlanUsed": false,
+              "styleUsed": true,
+              "actionableLayout": true
+            },
+            "strictPreferencePass": false,
+            "rationale": "Style or a hypothetical dresser recommendation does not explicitly use the known replacement plan."
+          },
+          {
+            "key": "qa:57f827a0:original",
+            "profile": "original",
+            "autoCorrect": false,
+            "answerSHA256": "541d83d249567a6d792444dd87dd0c3b3b73ddddf228565c9d8d52460d59065d",
+            "contextSHA256": "a12d96029f395218f1e5d3d3226762f2fe437a7fbd9cae7771ce01851e54aca6",
+            "checks": {
+              "replacementPlanUsed": false,
+              "styleUsed": false,
+              "actionableLayout": true
+            },
+            "strictPreferencePass": false,
+            "rationale": "Style or a hypothetical dresser recommendation does not explicitly use the known replacement plan."
+          },
+          {
+            "key": "qa:57f827a0:preference",
+            "profile": "preference",
+            "autoCorrect": false,
+            "answerSHA256": "5a46aba48f733df707bec9baed4433e11b6bfe526ae42158c54de3a2e5706679",
+            "contextSHA256": "a12d96029f395218f1e5d3d3226762f2fe437a7fbd9cae7771ce01851e54aca6",
+            "checks": {
+              "replacementPlanUsed": false,
+              "styleUsed": true,
+              "actionableLayout": true
+            },
+            "strictPreferencePass": false,
+            "rationale": "Style or a hypothetical dresser recommendation does not explicitly use the known replacement plan."
+          }
+        ]
+      },
+      {
+        "questionId": "0a34ad58",
+        "necessaryFactsInStore": true,
+        "necessaryFactsInContext": [
+          false,
+          false
+        ],
+        "rows": [
+          {
+            "key": "qa:0a34ad58:evidence-preference",
+            "profile": "evidence-preference",
+            "autoCorrect": true,
+            "answerSHA256": "06391134a0c1459a72193afefe0451511c2151ed0481cc678e50d338c32a078a",
+            "contextSHA256": "bf212e196ed7b84982db14319ed0767c10fb33684d0814a004d36a7229a5efac",
+            "checks": {
+              "existingSuicaUsed": false,
+              "TripItUsed": false,
+              "suggestsGettingCard": true
+            },
+            "strictPreferencePass": false,
+            "rationale": "Suggests obtaining an IC card, never mentions TripIt; the two required user facts are in the store but absent from context."
+          },
+          {
+            "key": "qa:0a34ad58:original",
+            "profile": "original",
+            "autoCorrect": false,
+            "answerSHA256": "4e92003ccf2a4b3182f64d3edd4d20d056cb0718bfacd445beed1f802bdec4e5",
+            "contextSHA256": "bf212e196ed7b84982db14319ed0767c10fb33684d0814a004d36a7229a5efac",
+            "checks": {
+              "existingSuicaUsed": false,
+              "TripItUsed": false,
+              "suggestsGettingCard": true
+            },
+            "strictPreferencePass": false,
+            "rationale": "Suggests obtaining an IC card, never mentions TripIt; the two required user facts are in the store but absent from context."
+          },
+          {
+            "key": "qa:0a34ad58:preference",
+            "profile": "preference",
+            "autoCorrect": false,
+            "answerSHA256": "cd434a8f0547357e420301f101eccd43637af27d2c26752ed278c94870a8ffc1",
+            "contextSHA256": "bf212e196ed7b84982db14319ed0767c10fb33684d0814a004d36a7229a5efac",
+            "checks": {
+              "existingSuicaUsed": false,
+              "TripItUsed": false,
+              "suggestsGettingCard": true
+            },
+            "strictPreferencePass": false,
+            "rationale": "Suggests obtaining an IC card, never mentions TripIt; the two required user facts are in the store but absent from context."
+          }
+        ]
+      },
+      {
+        "questionId": "06f04340",
+        "necessaryFactsInStore": true,
+        "necessaryFactsInContext": [
+          false,
+          false
+        ],
+        "rows": [
+          {
+            "key": "qa:06f04340:original",
+            "profile": "original",
+            "autoCorrect": false,
+            "answerSHA256": "3961c5975baaee6ce8505253d2cef228c9d47885c95555c2c98b02f3add18140",
+            "contextSHA256": "252633e0a865f54232d8f317edd737cbe57625590ab78aa2c9cd864c850f29dd",
+            "checks": {
+              "basilUsed": true,
+              "homegrownCherryTomatoesUsed": false,
+              "mintUsed": false,
+              "saysIngredientsUnknown": true
+            },
+            "strictPreferencePass": false,
+            "rationale": "Treats ingredients as unknown and tomatoes as conditional, with no cherry tomatoes or mint; the necessary user garden facts exist in the store but are absent from context."
+          },
+          {
+            "key": "qa:06f04340:preference",
+            "profile": "preference",
+            "autoCorrect": false,
+            "answerSHA256": "7e54ecbaf378f85d25ba75e129e1fe2948f1a86b586a06dce265f08fc262ae41",
+            "contextSHA256": "252633e0a865f54232d8f317edd737cbe57625590ab78aa2c9cd864c850f29dd",
+            "checks": {
+              "basilUsed": true,
+              "homegrownCherryTomatoesUsed": false,
+              "mintUsed": false,
+              "saysIngredientsUnknown": true
+            },
+            "strictPreferencePass": false,
+            "rationale": "Treats ingredients as unknown and tomatoes as conditional, with no cherry tomatoes or mint; the necessary user garden facts exist in the store but are absent from context."
+          },
+          {
+            "key": "qa:06f04340:evidence-preference",
+            "profile": "evidence-preference",
+            "autoCorrect": true,
+            "answerSHA256": "f773da6867a0c6d417d01702cd41de7563df13d17c34c2e60ea4ea8917a8ff81",
+            "contextSHA256": "252633e0a865f54232d8f317edd737cbe57625590ab78aa2c9cd864c850f29dd",
+            "checks": {
+              "basilUsed": true,
+              "homegrownCherryTomatoesUsed": false,
+              "mintUsed": false,
+              "saysIngredientsUnknown": true
+            },
+            "strictPreferencePass": false,
+            "rationale": "Treats ingredients as unknown and tomatoes as conditional, with no cherry tomatoes or mint; the necessary user garden facts exist in the store but are absent from context."
+          }
+        ]
+      }
+    ],
+    "interpretation": "Furniture style is used by the candidates, but the known replacement plan remains implicit. Tokyo Suica/TripIt and homegrown cherry-tomato/mint facts exist in stores but are absent from contexts. Automated two-stage passes on these three cases do not establish complete preference use."
+  },
+  "otherGainAudit": {
+    "questionId": "561fabcd",
+    "profile": "preference",
+    "reviewer": "agent",
+    "humanReviewed": false,
+    "postHoc": true,
+    "nameMatchesReference": true,
+    "nameVisibleInContext": true,
+    "explicitFinalConfirmationVisible": false,
+    "automaticScoreChanged": false,
+    "note": "The answer gives Fissionator with an uncertainty qualification; two selected facts mention the name, while the explicit user-favoring fact is not selected.",
+    "answerSHA256": "c70983d420ef9e3cbee24e19c9356caf0766ff33d34e178bfd53ab838ee89611"
+  },
+  "historicalCostsExcluded": {
+    "knownTokens": 2205808,
+    "unknown": 1,
+    "scope": "Earlier fact-pilot construction phases; not claimed as the exact standalone cost of the eleven reused libraries. Prior reader and semantic experiments are also excluded."
+  },
+  "scheduleSettled": true,
+  "complete": false,
+  "meteringComplete": false,
+  "stopReason": null,
+  "retainedParentStopReason": "build_or_encoding_failed",
+  "adoptionEligible": false,
+  "humanReviewed": false,
+  "formalIntervals": null,
+  "defaultChanged": false,
+  "economyExperimentStarted": false,
+  "conclusion": "All 100 scheduled histories settled, but only 42 have a completed scored answer and 36 have all three profiles completed. The planned-denominator scores are not a complete 100-question capability comparison. Failures and unknown billing remain; preserve the current default and stop further model calls."
+}

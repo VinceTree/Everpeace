@@ -5,6 +5,7 @@ import { jsonFiles, optionalJson, readJson, writeJson, type MemoryRequestRecord 
 import type { MemoryCampaignManifest, MemorySampleResult } from "./memory-campaign.js";
 import type { MemoryPublicContinuation } from "./memory-public-continuation.js";
 import type { MemoryContinuation } from "./memory-continuation.js";
+import { memoryPipeline } from "./memory-campaign-facts.js";
 
 export function memoryBootstrap(rows: MemorySampleResult[], baseline: string, complete: boolean) {
   const clusters = new Map<string, number[]>();
@@ -78,7 +79,8 @@ export async function memoryReport(root: string): Promise<void> {
   const main = memoryBootstrap(rows, "bm25-history", complete), secondary = memoryBootstrap(rows, "no-memory", complete);
   const report = { schema: 1, executionPolicy: manifest.executionPolicy ?? "strict", executionComplete, publicUsage, retainedPublicItems: publicContinuation?.results.length ?? 0, storageFailure: state?.storageFailure ?? null, label: "Go/DeepSeek adapted evaluation; snapshot-only reader; automatic DeepSeek judge, not human reviewed; not official GPT-4o scores", continuation: continuation ? { parentRoot: continuation.parentRoot, historical: continuation.historical, codingIdentities: "mixed; completion evidence only" } : null, complete, planned: manifest.planned.length, settled: rows.length, skipped, results: rows, groups, coverage, requests: usage, phases: Object.fromEntries(["extract", "merge", "answer", "judge"].map(phase => [phase, rollup(publicRequests.filter(r => r.phase === phase))])),
     mainComparison: main, secondaryComparison: secondary, clearQualityGain: main.interval95 !== null && main.interval95[0] > 0, coding: { planned: 72, ...(coding ?? { records: [], skipped: [], stopReason: "not_started" }), scope: "Three synthetic sequences; zero capture idle delay; no real-issue productivity claim" }, stopReason: state?.stopReason ?? null, pricing: "No verified price supplied; report tokens, not currency" };
-  await writeJson(path.join(root, "report.json"), report);
+  report.label += `; memory pipeline: ${memoryPipeline(manifest.memoryPipeline)}`;
+  await writeJson(path.join(root, "report.json"), { ...report, memoryPipeline: memoryPipeline(manifest.memoryPipeline) });
   const phaseKnownTokens = usage.inputTokens + usage.outputTokens + (coding?.knownTokens ?? 0);
   const phaseComplete = usage.complete && coding !== undefined && codingRecords.every(row => row.result.usage?.complete === true);
   let ownCodingUnknown: number | null = 0;

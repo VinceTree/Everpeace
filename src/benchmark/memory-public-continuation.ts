@@ -4,16 +4,18 @@ import lockfile from "proper-lockfile";
 import { digest, type MemoryPlanItem } from "./memory-data.js";
 import { jsonFiles, optionalJson, readJson, type MemoryRequestRecord } from "./memory-evidence.js";
 import type { MemoryCampaignConfig, MemoryCampaignManifest, MemorySampleResult } from "./memory-campaign.js";
+import { memoryPipeline, type MemoryPipeline } from "./memory-campaign-facts.js";
 
 export interface MemoryPublicContinuation {
   schema: 1; parentRoot: string; identity: MemoryCampaignManifest["identity"];
   files: Record<string, string>; results: MemorySampleResult[]; requests: MemoryRequestRecord[];
 }
 
-export async function freezePublicContinuation(parentRoot: string, config: MemoryCampaignConfig, planned: MemoryPlanItem[]): Promise<MemoryPublicContinuation> {
+export async function freezePublicContinuation(parentRoot: string, config: MemoryCampaignConfig, planned: MemoryPlanItem[], pipeline: MemoryPipeline = "lessons"): Promise<MemoryPublicContinuation> {
   parentRoot = path.resolve(parentRoot);
   if (await lockfile.check(parentRoot)) throw Error("Parent campaign is still active");
   const manifest = await readJson<MemoryCampaignManifest>(path.join(parentRoot, "manifest.json"));
+  if (memoryPipeline(manifest.memoryPipeline) !== pipeline) throw Error("Public continuation memory pipeline differs");
   if (JSON.stringify(manifest.config) !== JSON.stringify(config) || JSON.stringify(manifest.planned) !== JSON.stringify(planned)) throw Error("Public continuation model/data/schedule differs");
   const preflight = await readJson<{ manifest: string; identity: MemoryCampaignManifest["identity"] }>(path.join(parentRoot, "preflight.json"));
   if (preflight.manifest !== digest(JSON.stringify(manifest)) || (await readFile(path.join(parentRoot, "preflight.sha256"), "utf8")).trim() !== digest(JSON.stringify(preflight))) throw Error("Parent public validation receipt changed");

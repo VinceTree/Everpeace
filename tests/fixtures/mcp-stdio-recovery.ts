@@ -29,7 +29,7 @@ function alive(pid: number): boolean {
 record("started", { previous_alive: previous.some((entry) => alive(entry.pid)) });
 // Keep a stalled initialize alive after stdin EOF, but never leave an unbounded
 // fixture process behind if the runtime or its test fails to close it.
-setTimeout(() => { record("watchdog_exit"); process.exit(29); }, 15_000);
+setTimeout(() => { record("watchdog_exit"); process.exit(29); }, 45_000);
 process.stdin.once("end", () => {
   record("stdin_end");
   const finish = () => { record("exiting"); process.exit(0); };

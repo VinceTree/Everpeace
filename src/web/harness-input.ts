@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { posix } from "node:path";
-import { MAX_ATTACHMENT_BYTES, MAX_BINARY_ATTACHMENT_BYTES, MAX_FILE_ATTACHMENTS, MAX_TOTAL_ATTACHMENT_BYTES, type PromptAttachment } from "../agent/file-attachments.js";
+import { isInputFileReference, MAX_ATTACHMENT_BYTES, MAX_BINARY_ATTACHMENT_BYTES, MAX_FILE_ATTACHMENTS, MAX_TOTAL_ATTACHMENT_BYTES, type PromptAttachment } from "../agent/file-attachments.js";
 import { MAX_INPUT_IMAGES_PER_MESSAGE, MAX_INPUT_IMAGE_UPLOAD_BYTES } from "../agent/input-images.js";
 import { sensitivePath } from "../permissions/sensitive-access.js";
 import type { TimelineInputFile } from "../storage/session-store.js";
@@ -76,7 +76,7 @@ export class HarnessInput {
       const sha256 = createHash("sha256").update(bytes).digest("hex");
       const file = { attachmentId: `sha256:${sha256}`, name: path, bytes: bytes.length, mediaType: "application/octet-stream" as const };
       this.#staged.set(receiptId, { sessionId, expires: now + receiptLifetimeMs, file,
-        attachment: { source: "binary", path, startLine: 0, endLine: 0, totalLines: 0, content: `[Binary attachment ${JSON.stringify(path)} was recorded as metadata.]`, sha256, truncated: false } });
+        attachment: { source: "binary", path, startLine: 0, endLine: 0, totalLines: 0, content: `[Binary attachment ${JSON.stringify(path)} is available as a durable file reference.]`, sha256, bytes: bytes.length, truncated: false }, body: Buffer.from(bytes) });
       return { receiptId, file };
     }
     const path = displayName || "attachment.txt";
@@ -183,6 +183,9 @@ export class HarnessInput {
           for (const upload of files) {
             if (upload.body && upload.attachment.source === "image") {
               await this.workbench.saveInputImage(sessionId, upload.attachment.reference, upload.body, signal);
+            } else if (upload.body && upload.attachment.source === "binary") {
+              const reference = { attachmentId: upload.attachment.sha256.startsWith("sha256:") ? upload.attachment.sha256 : `sha256:${upload.attachment.sha256}`, name: upload.attachment.path, bytes: upload.attachment.bytes ?? upload.body.length, mediaType: "application/octet-stream" as const };
+              if (isInputFileReference(reference)) await this.workbench.saveInputFile(sessionId, reference, upload.body, signal);
             }
           }
           signal?.throwIfAborted();

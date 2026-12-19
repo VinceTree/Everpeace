@@ -22,6 +22,8 @@ import { freezePublicContinuation, verifyPublicContinuation, allowFailedPublicUn
 import { memoryServiceAdmission, memorySampleGate, type MemoryServiceAdmission } from "./memory-service.js";
 import type { MemoryServiceFailure } from "./memory-service-errors.js";
 import { ResourceCleanupError } from "../util/resource-cleanup-error.js";
+import { MemoryExtractionError } from "../memory/facts.js";
+import { createCampaignMemoryAdapter, memoryPipeline, smokeFactMemoryCampaign, type MemoryPipeline } from "./memory-campaign-facts.js";
 
 export const MEMORY_REPOSITORY = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 export interface MemoryCampaignConfig {
@@ -30,7 +32,7 @@ export interface MemoryCampaignConfig {
   datasetRevision: string; scorerRevision: string;
 }
 export const DEFAULT_MEMORY_CONFIG: MemoryCampaignConfig = { schema: 1, modelId: "9e850e73-381d-42ef-b89f-193f931c4442", rawModelId: "deepseek-v4.1-flash", endpoint: "https://opencode.ai/inference/go/openai/v1", responsesProfile: "deepseek", seed: 16716, repetitions: 3, concurrency: 2, taskTokenBudget: null, campaignTokenBudget: null, datasetRevision: DATA_REVISION, scorerRevision: SCORER_REVISION };
-export interface MemoryCampaignManifest { schema: 1; config: MemoryCampaignConfig; executionPolicy?: "strict" | "continue-unrun"; identity: Awaited<ReturnType<typeof captureBenchmarkCheckoutIdentity>>; files: Record<string, string>; planned: MemoryPlanItem[]; categories: Record<string, number>; createdAt: string }
+export interface MemoryCampaignManifest { schema: 1; config: MemoryCampaignConfig; memoryPipeline?: MemoryPipeline; executionPolicy?: "strict" | "continue-unrun"; identity: Awaited<ReturnType<typeof captureBenchmarkCheckoutIdentity>>; files: Record<string, string>; planned: MemoryPlanItem[]; categories: Record<string, number>; createdAt: string }
 export interface MemorySampleResult { key: string; questionId: string; type: string; historyHash: string; repetition: number; arm: string; status: "completed" | "failed"; correct: boolean | null; durationMs: number; failure?: string; failureDetails?: { stage: string; code: string }; serviceFailure?: MemoryServiceFailure; retainedFrom?: string; retainedSourceDigest?: string; retrieval?: { text: string; sources: string[]; entryIds: string[]; active: number; archived: number; review: number; clippedChars: number }; hypothesis?: string }
 export function parseMemoryConfig(input: unknown): MemoryCampaignConfig {
   if (!input || typeof input !== "object" || JSON.stringify(Object.entries(input).sort()) !== JSON.stringify(Object.entries(DEFAULT_MEMORY_CONFIG).sort())) throw Error("This campaign requires the reviewed fixed Go/DeepSeek configuration");
@@ -58,9 +60,10 @@ export function freezeValidatedMemoryIdentity(prepared: MemoryCampaignManifest["
   return validated;
 }
 export async function verifyMemoryIdentity(root: string, manifest: MemoryCampaignManifest, identity = manifest.identity): Promise<void> {
+  const pipeline = memoryPipeline(manifest.memoryPipeline);
   if (JSON.stringify(await memoryIdentity()) !== JSON.stringify(identity)) throw new EvidenceFailure("identity_changed");
   for (const [name, hash] of Object.entries(manifest.files)) if (digest(await readFile(path.join(root, name))) !== hash) throw new EvidenceFailure("evaluation_identity_changed");
-  for (const name of ["tests/fixtures/memory-coding-pilot.ts", "docs/benchmark/memory-pilot/tasks.json", "docs/benchmark/memory-pilot/verify.mjs"]) {
+  for (const name of ["tests/fixtures/memory-coding-pilot.ts", "docs/benchmark/memory-pilot/tasks.json", "docs/benchmark/memory-pilot/verify.mjs", ...(pipeline === "facts" ? ["tests/fixtures/memory-fact-preservation.json"] : [])]) {
     if (digest(await readFile(path.join(MEMORY_REPOSITORY, name))) !== manifest.files[`inputs/${path.basename(name)}`]) throw new EvidenceFailure("coding_evaluator_identity_changed");
   }
   if (digest(JSON.stringify(manifest)) !== (await readFile(path.join(root, "manifest.sha256"), "utf8")).trim()) throw new EvidenceFailure("manifest_changed");
@@ -70,7 +73,8 @@ export async function verifyMemoryIdentity(root: string, manifest: MemoryCampaig
   if (publicContinuation) await verifyPublicContinuation(publicContinuation);
 }
 
-export async function prepareMemoryCampaign(root: string, config: MemoryCampaignConfig, dataCache?: string, parentRoot?: string, continueUnrun = false): Promise<void> {
+export async function prepareMemoryCampaign(root: string, config: MemoryCampaignConfig, dataCache?: string, parentRoot?: string, continueUnrun = false, pipeline: MemoryPipeline = "lessons"): Promise<void> {
+  memoryPipeline(pipeline);
   if (continueUnrun && !parentRoot) throw Error("--continue-unrun requires --continue-from");
   const continuation = parentRoot ? await freezeMemoryContinuation(parentRoot, config) : undefined;
   await mkdir(path.dirname(root), { recursive: true }); await mkdir(root);
@@ -85,7 +89,7 @@ export async function prepareMemoryCampaign(root: string, config: MemoryCampaign
   await writeJson(path.join(root, "download.json"), { url, sha256: digest(raw), sourceCache: dataCache ?? null }, true);
   const { questions, references } = parseMemoryDataset(JSON.parse(raw.toString("utf8")));
   const planned = memoryPlan(questions);
-  const publicContinuation = continueUnrun ? await freezePublicContinuation(parentRoot!, config, planned) : undefined;
+  const publicContinuation = continueUnrun ? await freezePublicContinuation(parentRoot!, config, planned, pipeline) : undefined;
   const scorer = await download(`https://raw.githubusercontent.com/xiaowu0162/LongMemEval/${SCORER_REVISION}/src/evaluation/evaluate_qa.py`);
   const license = await download(`https://raw.githubusercontent.com/xiaowu0162/LongMemEval/${SCORER_REVISION}/LICENSE`);
   const datasetCard = await download(`https://huggingface.co/datasets/xiaowu0162/longmemeval-cleaned/resolve/${DATA_REVISION}/README.md`);
@@ -106,10 +110,11 @@ export async function prepareMemoryCampaign(root: string, config: MemoryCampaign
   }
   if (continuation) { await writeJson(path.join(root, "continuation.json"), continuation, true); files["continuation.json"] = digest(await readFile(path.join(root, "continuation.json"))); }
   for (const name of ["dataset.raw.json", "history.json", "references.json", "judge-templates.json", "evaluate_qa.py", "LICENSE.upstream", "dataset-card.md"]) files[name] = digest(await readFile(path.join(root, name)));
-  for (const name of ["tests/fixtures/memory-coding-pilot.ts", "docs/benchmark/memory-pilot/tasks.json", "docs/benchmark/memory-pilot/verify.mjs"]) files[`inputs/${path.basename(name)}`] = digest(await readFile(path.join(MEMORY_REPOSITORY, name)));
+  const fixtures = ["tests/fixtures/memory-coding-pilot.ts", "docs/benchmark/memory-pilot/tasks.json", "docs/benchmark/memory-pilot/verify.mjs", ...(pipeline === "facts" ? ["tests/fixtures/memory-fact-preservation.json"] : [])];
+  for (const name of fixtures) files[`inputs/${path.basename(name)}`] = digest(await readFile(path.join(MEMORY_REPOSITORY, name)));
   await mkdir(path.join(root, "inputs"));
-  for (const name of ["tests/fixtures/memory-coding-pilot.ts", "docs/benchmark/memory-pilot/tasks.json", "docs/benchmark/memory-pilot/verify.mjs"]) await writeFile(path.join(root, "inputs", path.basename(name)), await readFile(path.join(MEMORY_REPOSITORY, name)), { flag: "wx" });
-  const manifest: MemoryCampaignManifest = { schema: 1, config, ...(continueUnrun ? { executionPolicy: "continue-unrun" as const } : {}), identity: await memoryIdentity(), files, planned, categories: Object.fromEntries([...new Set(questions.map(q => q.type))].map(type => [type, questions.filter(q => q.type === type).length])), createdAt: new Date().toISOString() };
+  for (const name of fixtures) await writeFile(path.join(root, "inputs", path.basename(name)), await readFile(path.join(MEMORY_REPOSITORY, name)), { flag: "wx" });
+  const manifest: MemoryCampaignManifest = { schema: 1, config, ...(pipeline === "facts" ? { memoryPipeline: pipeline } : {}), ...(continueUnrun ? { executionPolicy: "continue-unrun" as const } : {}), identity: await memoryIdentity(), files, planned, categories: Object.fromEntries([...new Set(questions.map(q => q.type))].map(type => [type, questions.filter(q => q.type === type).length])), createdAt: new Date().toISOString() };
   await writeJson(path.join(root, "manifest.json"), manifest, true); await writeFile(path.join(root, "manifest.sha256"), digest(JSON.stringify(manifest)), { flag: "wx" });
 }
 
@@ -204,7 +209,10 @@ export async function runMemoryCampaign(root: string, resume: boolean): Promise<
     if (!model) throw Error("Frozen Go model registration unavailable");
     provider = createProviderRuntime(model.base_url, model.api_key, { reasoningEffort: "high", maxOutputTokens: 32768 }, model.model_name, "deepseek", { sessionId: () => `memory-${preflight.manifest.slice(0, 24)}` });
     const templates = await readJson<string[]>(path.join(root, "judge-templates.json"));
-    await smokeMemoryCampaign(root, provider, gate, model.model_name, templates);
+    const pipeline = memoryPipeline(manifest.memoryPipeline);
+    if (pipeline === "facts") {
+      if (!await optionalJson(path.join(root, "smoke.json"))) await smokeFactMemoryCampaign(root, provider, gate, model.model_name, templates);
+    } else await smokeMemoryCampaign(root, provider, gate, model.model_name, templates);
     await verifyMemoryIdentity(root, manifest, preflight.identity);
     const codingRoot = path.join(root, "coding");
     if (!(await optionalJson<{ stopReason: string | null }>(path.join(codingRoot, "live-result.json"))) || resume) {
@@ -231,7 +239,7 @@ export async function runMemoryCampaign(root: string, resume: boolean): Promise<
         const question = questions.get(item.questionId)!, reference = references.get(item.questionId)!, started = performance.now();
         const signal = AbortSignal.any([gate.controller.signal, AbortSignal.timeout(7200000)]);
         const sampleGate = admission ? memorySampleGate(path.join(root, "requests"), item.key, gate, admission) : gate;
-        const adapter = createMemoryAdapter(item.arm, directory, model.model_name, provider!, sampleGate, item.key);
+        const adapter = createCampaignMemoryAdapter(pipeline, item.arm, directory, model.model_name, provider!, sampleGate, item.key);
         const result: MemorySampleResult = { ...item, type: question.type, status: "failed", correct: null, durationMs: 0 };
         try {
           const answered = await optionalJson<Pick<MemorySampleResult, "hypothesis" | "retrieval">>(path.join(directory, "answer.json"));
@@ -251,7 +259,8 @@ export async function runMemoryCampaign(root: string, resume: boolean): Promise<
           result.failure = error instanceof Error ? error.name : "unknown";
           const details = error instanceof EvidenceStorageError ? { stage: error.stage, code: error.code } : error instanceof EvidenceFailure ? error.details : undefined;
           if (details) result.failureDetails = details;
-          const capabilityFailure = error instanceof InvalidMemoryJudgeLabelError || error instanceof ModelResponseError && error.response.status === "incomplete";
+          const capabilityFailure = error instanceof InvalidMemoryJudgeLabelError || error instanceof ModelResponseError && error.response.status === "incomplete"
+            || pipeline === "facts" && error instanceof MemoryExtractionError;
           if (sampleGate.serviceFailure) result.serviceFailure = sampleGate.serviceFailure;
           if (error instanceof ResourceCleanupError) gate.stop("cleanup_failed");
           else if (error instanceof EvidenceStorageError) gate.failStorage(error);

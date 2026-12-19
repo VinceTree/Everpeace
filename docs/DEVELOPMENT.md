@@ -29,6 +29,8 @@ pnpm dev
 
 已有工作区先检查差异，不要为了安装成功删除用户目录、重置 lockfile 或重新生成无关依赖。确需修改依赖时，同步审查 manifest、lockfile 和相关补丁。
 
+Windows 跨盘移动工作区时保留完整 `.git`、未提交／未跟踪文件、私有 `.cache` 和依赖。pnpm 的 junction 与生成的 `.bin` 启动脚本可能包含旧绝对路径；删除旧目录前修正项目内部链接与生成脚本，在旧路径不存在时验证新位置可独立使用，并通过 `git worktree repair` 修复关联检出的 Git 指针。不要为消除旧路径而批量改写历史实验清单、日志或冻结收据。
+
 依赖升级沿用 Node 22 开发和 CI 基线，`@types/node` 保持同主版本；Dependabot 忽略其跨主版本更新。React 与 `react-test-renderer` 使用相同精确版本，Dependabot 将这两项及 React 类型定义归为同组。升级 Ink 时核对流类型、输入解析、resize、草稿与 inline 重放回归；不要用 TTY 类型断言掩盖普通 Writable 的兼容性。
 
 根锁文件变化后同步审阅并冻结 `tests/fixtures/expanded/pnpm-lock.yaml`、`docs/benchmark/real-fixtures/evaluator-lock.yaml` 和 expanded setup 的实际渲染器版本。重新运行对应离线 proof；既有 evaluation 摘要、真实评测成绩和性能数据仍只属于原先冻结候选，不能当作新依赖的结果。

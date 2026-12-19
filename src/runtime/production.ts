@@ -31,6 +31,7 @@ import {
   createProviderRuntime,
   createSessionPromptCacheKey,
   isOfficialOpenAiBaseUrl,
+  supportsResponsesFiles,
   supportsResponsesImages,
   supportsPromptCacheOptions,
   type ProviderRuntime,
@@ -105,6 +106,7 @@ export interface ProductionAgentOptions {
   onCostEstimate?(estimate: CostEstimate): Promise<void> | void;
   restore?: ProductionAgentRestore;
   providerRuntime?: ProviderRuntime;
+  readInputFile?(ref: import("../agent/file-attachments.js").InputFileReference, signal?: AbortSignal): Promise<Uint8Array>;
   runMemoryRequest?: MemoryRequestRunner;
   codeNavigation?: CodeNavigationRuntimeLike | null;
   parallelReadTools?: boolean;
@@ -340,7 +342,7 @@ export function createProductionAgent(options: ProductionAgentOptions): Producti
             dependencies: [...member.task.dependencies],
             ...(member.summary === undefined ? {} : { summary: member.summary }),
             ...(member.verification === undefined ? {} : { verification: member.verification }),
-            ...(member.changedPaths === undefined ? {} : { changedPaths: member.changedPaths.slice(0, 256) }),
+            ...(member.changedPaths === undefined ? {} : { changedPaths: [...member.changedPaths] }),
           })),
         });
       },
@@ -409,6 +411,9 @@ export function createProductionAgent(options: ProductionAgentOptions): Producti
         if (!id) throw new Error("Image resolution requires an active Session");
         return options.sessionStore.readInputImage(id, ref, signal);
       },
+    } : {}),
+    ...(supportsResponsesFiles(options.model.base_url, options.model.model_name) && options.readInputFile ? {
+      readInputFile: options.readInputFile,
     } : {}),
     requestSettings: provider.settings,
     sessionHistory: new SessionHistoryRuntime({

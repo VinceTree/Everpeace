@@ -1,5 +1,18 @@
 # 当前交接
 
+## 剩余未提交改动整合（2026-12-19）
+
+在基于 `origin/main`（`8b11ea7`）的独立工作树 `codex/integrate-remaining-20261219` 先以 `07ec9bf` 合并交付分支 `17f153a`，再把主工作树中未提交的真实改动拆分为以下提交：
+
+- `28ad8dc`：新增 `src/memory/reader.ts`、Memory reader／wide 入口及契约回归，补充 `benchmark:memory-reader` 与 `benchmark:memory-wide` 脚本。
+- `27f09cd`：加入跨数据集 Memory suite 脚本、协议文档与公开报告。
+- `4e2bc1e`：二进制附件正文落到 Session 附属文件，在支持文件输入的 Responses 请求边界转换 `input_file`，写读校验与 harness 输入贯通。
+- `da5d68c`：交互结果必须来自绑定的事件连接；同步协议回归。
+- `1099f1f`：放宽 Windows stdio recovery 夹具的 watchdog／等待／测试期限（45 s／40 s／75 s）。
+- `42ae736`：合并两线的文档事实与 Memory、二进制附件、插件、权限说明。
+
+本地串行门禁：`pnpm typecheck` 与 `pnpm lint` 通过。完整 `pnpm test` 共 1563 项，1559 通过、1 失败、3 既有跳过；唯一失败是宿主机 Windows MXC 下 `native LSP profile denies writes, state reads and direct networking` 的 `socket_timeout`，与前述依赖修复记录的本机环境问题一致。`pnpm build`、`pnpm docs:verify`（183 个文件）、`pnpm ui:verify`（1035 项）与 `git diff --check` 通过。定向 105 项回归（Memory 基准、附件、网页桥、工作台、MCP stdio 恢复）全部通过；`node --import tsx --test scripts/benchmark/memory-suite.test.mjs` 5 项通过，Bash 语法检查通过；Python 数据测试因宿主机缺少 `nltk` 为 5 通过、1 导入错误。未调用真实模型。
+
 ## Dependabot PR #61–#65（2026-12-19）
 
 在基于远端 `main` 的独立工作树 `codex/dependency-pr-repair-20261218` 整合五项开放更新：#61 `@openai/codex@0.175.0`、#62 `sharp@0.35.6`（libvips 平台包到 `1.3.5`）、#63 `undici@8.14.1`、#64 `fflate@0.8.4`、#65 `domutils@4.1.2`，并保留五个原 PR 提交。根锁、expanded fixture 冻结锁和真实评测锁逐字节一致。
@@ -25,6 +38,25 @@ Windows 串行通过 `typecheck → lint → test → build`，共 1533 项测�
 复核固定的上游提交 ccf9be8cc458bd6b8336fe84d68d8893f2691a5e。CLI 通过共享 sandbox manager 实施权限，Node launcher 继续转发终止信号。Linux CI 准入和 Windows 验收收据绑定已复核身份。Windows 实装 CLI 与 12 项沙箱边界测试通过，覆盖工作区写入、受保护文件、禁止直连和终止子进程。
 
 整合候选的 Windows、Linux 与安全检查由 GitHub Actions 记录。主分支合并保留五个原 PR 的提交。Release 保持手动触发。
+## Windows 工作区选择器（2026-11-24）
+
+旧版的 Windows 通用文件夹对话框可能停在 Chrome 后面，且它的文件夹模式隐藏普通文件。当前 Windows 入口打开 Everpeace 自己的本机窗口，置顶显示常用位置、磁盘、路径导航、当前目录搜索与文件详情。用户确认后只向宿主返回工作区目录，原有目录身份与选目录回执照常复核。
+
+Playwright 从欢迎区和侧栏触发了真实 Windows 窗口，桌面自动化检查置顶、常用位置、本机文件和目录、搜索、取消以及确认后加载相应会话。复测时先取消，再打开并选择隔离测试目录。截图与回归日志保存在 `.cache/harness-delivery-gates/folder-picker/`。
+
+欢迎区原版会话组件的默认鲸鱼图标及标题改为 Everpeace 品牌，默认 Preview 徽章已移除。回归覆盖聚合插件包和独立会话插件两种资源路径。真实浏览器复核截图保存在同目录的 updated-welcome.png。
+
+目录选择与欢迎页合并后的代码通过类型检查、lint、构建、文档和 1035 项双语键校验。全量测试 1536 项中 1532 通过、3 跳过、1 项运行到 60 秒超时。超时测试单独复查通过，工作区文件订阅和欢迎页品牌回归均在全量中通过。日志见 .cache/harness-delivery-gates/folder-picker/combined-ui/。源代码预览已在本机重新打开。
+
+## 工作台品牌、目录和权限（2026-11-24）
+
+网页使用 Everpeace 终端品牌的青色星标和金边，并同步浏览器标签及应用图标。首次打开使用空白工作区清单，系统选择器确认后才登记目录及加载对应会话。用户明确选择的目录及顺序按本机配置恢复，启动命令所在目录不参与该清单。随包界面使用相同的目录选择准入。
+
+原版访问模式包含 Ask 与工作区允许的完全权限。完全权限在风险弹窗确认后使用当前会话的权限回执生效，进程重启后回到已保存的普通档位。项目限制、命令规则以及 MCP 启动信任继续由宿主执行。已获信任的 MCP 服务在准备工具时自动启动，等待授权的服务从普通网页任务中跳过。
+
+Playwright 核对了空白首次启动、Everpeace 图标加载、完全权限确认、切回 Ask 以及含未获信任服务配置时的离线回复。Windows 原生目录选择器确认隔离工作区后，浏览器加载了该目录已有的终端会话。构建版使用真实本机模型注册，RPC 核对 OpenCode Go 默认模型并拒绝用未选择的源码目录创建会话。协议回归核对目录回执、完全权限和生产命令 profile。真实模型推理未调用。
+
+最终 Windows `typecheck → lint → test → build` 通过，1535 项测试中 1532 通过、3 项跳过。179 个文档文件路径与链接、1011 项双语键和 diff 检查通过。门禁记录见当前工作树的 `.cache/harness-delivery-gates/current-goal/final/`。
 
 ## DeepSeek Harness 网页工作台（2026-11-24）
 
@@ -47,6 +79,235 @@ PR 的 Windows CI 使用可通过目录联接访问的临时目录。网页测�
 核对 Codex 固定上游提交 `ce21072c90d32c40af7a55b60b2fb35c84a43a6a` 的沙箱入口、Windows MXC 配置和 Node launcher，三份源码与旧固定版本逐字节一致。更新 Linux AppArmor 准入身份与 Windows native receipt，实际 Windows 运行时参数下的 MXC 启动通过。冻结安装、安装补丁、工作流结构、文档链接校验通过，依赖审计为零高危／严重项，另有八项低危／中危公告。
 
 独立检出用于验证和交付，原工作区的 Memory 等未提交改动保留。串行门禁日志、原 PR 失败日志和合并收据在 `.cache/pr-repair-20261115/`。整合 PR 按最终 head 核对 Windows full、Linux portable、安全扫描与 Required checks，再通过 GitHub merge commit 将五个源提交一起纳入 main。提交使用 `[skip publish]`，Release workflow 仍为独立手动入口。
+
+## OpenCode Go 默认路由修正（2026-11-24）
+
+网页工作台启动时若未传 `--model`，现在会先从可用注册项中查找 OpenCode Go 的 `deepseek-v4.1-flash`，并把该注册 ID 传给新会话默认模型。显式 `--model` 仍优先，已有 Session 仍使用保存的模型。源码 `pnpm dev web --no-open` 已启动并通过同源 Harness RPC 查询到 `OpenCode Go / deepseek-v4.1-flash` 默认项，`pnpm typecheck` 通过。模型请求仍由 `runInteractiveTask` 解析系统密钥环后创建生产 Responses runtime，网页不会直接访问模型端点。
+
+本轮继续补齐了原版协议。Team Session reference 现在保存成员角色、目标、验收条件、依赖、写入范围、成员 Session、摘要和验证信息，`session/projections` 的共享任务板投影会在 Team 事件落盘后刷新。插件管理不再返回空安全目录，新增工作区绑定的本地 profile、随 Harness 资源携带的 UI 插件清单、启停、重启后应用、内置 bundle 保护和显式 HTTPS 市场索引入口。插件启停 RPC 已用源码工作台验证。二进制附件正文现在保存于 Session 附属文件，在支持文件输入的 Responses 路由请求边界转换为 `input_file`，JSONL 只保留引用。远程第三方插件安装仍保持明确拒绝，避免把未经用户配置的包管理和网络安装伪装成已完成。
+
+本轮最新门禁串行通过 `typecheck → lint → test → build`，测试 1559 项中 1556 通过、3 个既有 skip、0 fail，`docs:verify` 和 `ui:verify` 也通过。源码工作台已重启，`session/modelCatalog` 返回 OpenCode Go `deepseek-v4.1-flash`，插件 inventory 返回 14 个已携带 UI 插件并标记可管理。未发送真实付费推理请求。
+
+## DeepSeek Harness 原版浏览器接入（2026-11-24）
+
+原版图片附件已接到 Everpeace。Playwright 使用原版「+ → 文件」选择 PNG，核对消息内图片、离线回复、刷新后重新打开图片。协议回归覆盖图片回执和预览的会话边界、错误格式、排队、插话、日志只写引用、分支读回和切换文本模型。生产 SDK 回归拦截真实请求构造，核对 `deepseek-v4.1-flash`、`/responses`、`x-opencode-session` 和已规范化的 `input_image`。Go 公开目录包含该模型和图片格式，浏览器真实推理仍待验收。
+
+原版「在应用中打开」已接入主机桌面适配器。协议回归覆盖应用目录、随机图标路径、工作区 Explorer 打开、关联程序查询、reveal、跨工作区拒绝、符号链接拒绝、启动器文件拒绝和工作区替换后的失效。Playwright 在原版文件面板中点击「用 文件资源管理器 打开」，浏览器侧收到成功结果，Windows Explorer 交给已运行的桌面进程处理。构建包含打包后的原生适配器，源码 fixture 能发现本机 Explorer 和 VS Code。
+
+原版 Team 模式开关已映射到生产 `TeamRuntime` 选项，Session projection 显示 `agentTeam.enabled`，并通过生产 team ledger 进入下一次编码任务。当前 Team 任务面板和成员消息的完整历史投影仍待继续核对。插件市场和安装管理在未配置远程市场时返回空安全目录，完整插件安装、运行和持久化仍待接入。
+
+自动化任务已不再是空目录。协议回归验证 `after` 任务创建、编辑、手动运行、Session 投递、结束任务清理和无效跨 Session 目标拒绝。二进制文件回归验证非 UTF-8 上传获得 `application/octet-stream` 引用、进入 WebInbox 和历史元数据，原始字节不进入 JSONL 或模型 context。自动化任务仍只在工作台进程运行期间触发，二进制引用暂不作为模型 `input_file` 发送。
+
+本阶段的浏览器证据和门禁日志在 `.cache/deepseek-stock-client/image-attachments/`、`.cache/deepseek-stock-client/desktop-open-in-app/` 以及 `.cache/deepseek-stock-client/automation-binary/`，最终门禁在 `automation-binary/final-gates-5/`。串行 `typecheck → lint → test → build` 全部通过，1557 项中 1554 通过、3 项既有跳过。Playwright 在最新构建版打开自动化任务面板并进入手动创建页，模型菜单仍为 OpenCode Go `deepseek-v4.1-flash`。183 条文档路径与链接、1011 项双语键及 diff 检查通过。固定依赖锁的离线检查通过，expanded evaluator 的九项基线、预置缺陷和参考修复全部通过，真实模型请求为零。
+
+原版侧栏已接入多工作区和本机目录选择。Windows 原生目录对话框通过 UI Automation 选择中文路径，Playwright 验证侧栏新增、单独文件树和 Markdown 预览、同时等待两个工作区审批、移除登记后任务继续，以及再次添加后恢复原有对话。取消选择保留当前页面，浏览器刷新会终止未结算的选择器进程。注册更新使用新工作区 ID，会话继续使用原 ID。协议回归覆盖跨连接拒绝、替换目录拒绝、按会话定根、重排恢复和保留未分组会话。浏览器任务使用离线供应商。查看门禁及浏览器证据的目录为 `.cache/deepseek-stock-client/multi-workspace-final/native-reregister/`。
+
+多工作区最终版本的串行 `typecheck → lint → test → build` 全部通过，1552 项中 1549 通过、3 项既有跳过。构建中包含原版目录选择插件，最新构建的 Everpeace 工作区已在本机打开，核对侧栏「添加工作区」和 OpenCode Go 的 `deepseek-v4.1-flash` 默认选择。文件夹选择和任务验收走 Windows 本机与离线供应商，macOS 和 Linux 的目录选择尚未实机验收。
+
+构建会携带已准备的原版浏览器资源和上游许可。串行 `typecheck → lint → test → build` 全部通过，1551 项中 1548 通过、3 项既有跳过。独立目录中的构建版 CLI 无源码资源缓存，仍能提供原版入口、WebP 资源及 OpenCode Go 模型目录。npm 打包清单预检包含 195 个原版文件。最新构建已在 Playwright 打开的 Everpeace 工作区核对默认选中的 OpenCode Go `deepseek-v4.1-flash`。原版启动仍会探测未接入的打开应用接口。门禁和验收见 `.cache/deepseek-stock-client/bundled-final/`。
+
+原版工作台已按 Session 路由任务、审批、取消和流式时间轴。同一目录的不同 Session 可并行运行。Playwright 验证在一个会话等待审批时启动并批准另一个，切回及刷新仍恢复前者的审批。另验证两个会话同时显示进行中及停止按钮针对当前会话。协议回归验证跨连接答复拒绝、取消另一会话时继续流式输出、保留被停止会话的队列，以及独立的模型和持久化时间轴。
+
+并行会话版本的串行 `typecheck → lint → test → build` 全部通过，1551 项中 1548 项通过、3 项既有跳过。门禁日志见 `.cache/deepseek-stock-client/parallel-final/`。在构建版的模型菜单和 `session/modelCatalog` 中核对了 OpenCode Go 的 `deepseek-v4.1-flash`。
+
+在原版输入框发出离线验收消息，走 Everpeace 的生产 Agent 和 Go 供应商适配器，在测试传输层核对 `/responses` 路由、模型 ID、会话 ID、宿主 User-Agent 及流式请求。浏览器收到回复并在刷新后恢复对话，Session 写入测试用量。另用本机已注册的凭据核对真实 Go 模型目录和鉴权用量接口，两者返回 HTTP 200。网页真实推理仍待验收。
+
+原版会话面板的后台任务列表、实时输出及停止按钮已接到 Everpeace 生产任务管理器。Playwright 用离线供应商驱动实际 Windows 沙箱命令，验证批准、实时输出、两次点击停止和刷新恢复已取消状态。协议回归验证跨会话拒绝、按字节恢复、分片及多行敏感信息脱敏、清理后终态及输出留存上限。
+
+后台任务版本通过串行 `typecheck → lint → test → build`，1550 项中 1547 通过、3 项既有跳过。门禁日志见 `.cache/deepseek-stock-client/jobs-final/`。文档路径及链接、995 项双语键和 diff 检查通过。最新构建已在本机打开，核对原版客户端及 OpenCode Go 的 `deepseek-v4.1-flash`，本轮浏览器模型交互使用离线模型。
+
+原版输入框的 Skill 目录已接到 Everpeace 的 SkillCatalog。网页保留 `/skill-name` 文本，在模型采样前解析和加载，适用于排队和插话。Playwright 验证从原版菜单选择用户 Skill、发送、收到离线回复、点击已发消息里的 Skill 名称打开 `SKILL.md` 及刷新恢复。协议回归验证作用域、冲突处理、排队后新增重名、插话激活、时间轴回放，以及对工作区外的精确文档读取和脱敏约束。
+
+Skill 版本的串行 `typecheck → lint → test → build` 通过，1548 项中 1545 通过、3 项既有跳过。门禁日志见 `.cache/deepseek-stock-client/skills-final/`。文档路径、双语键和 diff 检查通过。已打开最新构建，核对本机真实 Skill 目录和 OpenCode Go 的 `deepseek-v4.1-flash` 模型选择。本阶段推理走离线供应商。
+
+本机 `web` 现在会从 CLI 所属目录加载已准备的原版浏览器资源。`--harness-client` 可改用其他目录。曾打开旧会话时，宿主可能沿用旧会话模型创建新会话。现在 `--model` 在本次启动内保持为新会话的默认模型，各旧会话保留自己的选择。已用源码 CLI 省略资源参数启动，在浏览器及宿主 RPC 验证原版工作台和 OpenCode Go 的 `deepseek-v4.1-flash`。复用系统密钥环访问 Go 模型目录和需要鉴权的用量端点均成功。本阶段未发出推理请求。
+
+本机已有的三次发送记录都在模型采样前以 `mcp_start` 需要宿主交互停止。网页现在用原版问答卡询问是否继续当前任务。选继续后使用模型和当前可用的工具，待信任服务仍由 MCP runtime 拒绝启动与派发。
+
+Playwright 在原版浏览器验证了 MCP 问答卡和继续后的离线流式回复。定向回归验证停在首次模型请求前、选择停止、重新发送后继续、未启动被拦截的服务，以及 headless 原有启动信任门槛。串行 `typecheck → lint → test → build` 通过，1547 项中 1544 通过、3 项既有跳过。门禁日志见 `.cache/deepseek-stock-client/mcp-connection/`。构建版 CLI 冒烟确认默认加载原版和选择 OpenCode Go。183 个文档路径及链接、993 项双语键与 diff 检查通过。
+
+用户要求按 DeepSeek Harness 编码工作台的界面和功能逐项接入。已组装 MIT 上游浏览器壳及 81 个插件，固定 npm 发布包 `0.2.3-alpha.2`。预览入口 `everpeace web --harness-client .cache/deepseek-stock-client/public`。资源准备命令见 [README](../README.zh-CN.md#网页工作台)。Everpeace 是网页宿主，生产 Agent、SessionStore、模型注册、权限和审批仍处理实际任务。浏览器按上游协议使用同源认证的多路 SSE。
+
+Playwright 通过离线供应商验证了工作区和现有会话加载、模型切换、流式回复和 Markdown、工具审批「允许一次」、结构化问答和刷新恢复待回答卡。会话全文搜索、重命名、置顶和取消置顶、归档和恢复、会话菜单分支、主题和字号恢复也经过浏览器验证。文件树、名称搜索、Markdown 和 PNG 预览以及文件变化刷新均用 Windows 原生后端测试。
+
+从某轮回复分支时，RPC 使用当前标签页订阅中的回合锚点定位 SessionStore 的日志前缀。Playwright 在两轮离线对话里从第一轮分支，验证子会话只显示第一轮，原会话仍保留第二轮。回归覆盖未观察的序号、跨连接拒绝、子会话模型上下文、旧日志 CRLF 字节边界和工具附件范围。
+
+原版输入框已接通 `@` 文件与目录、历史会话，以及「+ → 文件」里的 UTF-8 文本上传。Playwright 选中工作区文件和历史会话，上传文本后发送并收到离线回复。已验证刷新恢复附件卡片、从消息里的文件引用打开 Markdown、用 Tab 进入引用目录，以及纯附件发送。RPC 集成回归用发布版请求形状，验证会话摘录和附件正文确实进入模型请求，覆盖同源鉴权、路径范围、回执串用／重放和附件大小。
+
+网页 `/plan`、`/plan <需求>`、`/plan off`、原版审阅卡和 Markdown 计划侧栏已连到生产 runner。Playwright 验证要求修改、刷新接回审阅、同意执行后独立命令审批和历史回看，离线工作区发生实际改动并由宿主结算为 verified。协议回归验证只读工具目录、反馈后重新提交、精确的批准正文、旧 ID 拒绝、权限变更后阻止执行，以及宿主串行执行四项检查。计划正文保留供回看，批准和模式选择是进程内状态。
+
+启动时不传 `--model` 会选注册列表的第一项，本机该项为 DeepSeek 的 `deepseek-flash`。已用 `--model deepseek-v4.1-flash` 打开本机原版预览，RPC 与浏览器模型菜单均确认选中 OpenCode Go。网页复用 Everpeace 的模型注册，访问凭据由系统密钥环提供。本轮没有发出真实模型请求。
+
+最终串行 `typecheck → lint → test → build` 全部通过，1541 项中通过 1538 项，3 项既有跳过。已打开最新构建版 CLI 预览，核对原版页面、计划命令目录和 OpenCode Go 模型选择。183 个文档路径／链接、962 项双语检查及 diff 检查通过。四门禁日志见 `.cache/deepseek-stock-client/plan-final/`。
+
+原版时间轴已接入 Everpeace 持久化回合结算。成功、取消和失败在实时订阅及历史恢复中一致，权限变化、验证债务、运行限额及清理失败使用有界宿主文案。回复分支保留该回合的结算记录。Playwright 在原版中文界面验证了验证未通过、刷新恢复、停止并归档、取消归档后的「已停止」状态及再次刷新。协议测试另外覆盖权限变化、清理期间无完成事件、清理失败后拒绝继续运行与服务重启恢复。
+
+本轮 `typecheck → lint → test → build` 全部通过，1542 项中 1539 通过，3 项既有跳过。文档链接、975 项双语键与 diff 检查通过。门禁日志见 `.cache/deepseek-stock-client/outcome-final/`。已打开最新构建的原版工作台，启动模型为 OpenCode Go 的 `deepseek-v4.1-flash`。浏览器交互验收走生产运行时和离线供应商，未发送真实推理请求。
+
+原版输入框已接到持久会话队列及安全检查点插话。回归覆盖编辑、删除、请求重试去重、正常结算后继续、审批失效、采样结算后插话、清理故障后保留待发输入，以及只把已消费指令复制到分支。Playwright 已验证原版队列、编辑后插话、单轮完成、刷新后回看，以及点击停止时保留待发送消息。浏览器使用离线供应商和 Everpeace 生产任务执行器。
+
+队列版本的串行 `typecheck → lint → test → build` 全部通过，1543 项中 1540 通过，3 项既有跳过。文档链接、双语键和 diff 检查通过。门禁日志见 `.cache/deepseek-stock-client/queue-final/`。最新构建打开了原版工作台，OpenCode Go 的 `deepseek-v4.1-flash` 已选中，真实供应商推理未在本阶段调用。
+
+原版「访问模式」、`/permission` 与通用设置的默认权限已接到 Everpeace。权限选择随 Session 保存，分支继承指定边界处的选择。策略允许时提供只读、询问及工作区写入。回归覆盖默认值仅应用新会话、重复修订拒绝、跨工作区及更高权限拒绝、撤销旧审批、只读／工作区沙箱参数、运行中宿主收紧与重启恢复。Playwright 验证了菜单切换、离线命令审批、默认值应用到新会话、生成时改档位和刷新恢复。
+
+更新既有命令目录断言后，权限版本的串行 `typecheck → lint → test → build` 全部通过，1544 项中 1541 通过，3 项既有跳过。门禁日志见 `.cache/deepseek-stock-client/permission-rerun/`。183 条文档路径及链接、982 项双语键和 diff 检查通过。构建版预览已打开，实际菜单核对了三个权限档位与 OpenCode Go 的 `deepseek-v4.1-flash`。审批和权限收紧验收使用离线供应商和命令执行夹具，本轮未发出真实推理请求。
+
+原版 Goal 栏与 `/goal` 已接到 Everpeace 的目标生命周期。Playwright 验证创建、运行中暂停、编辑、刷新恢复、继续和清除。协议回归验证会话边界、过期操作拒绝、实际编码轮次上限、修改上限、无改动结算及未验证改动不能完成目标。暂停、停止和服务重启后的目标需要显式恢复。创建命令支持原版已接入的文本附件，Goal 栏的编辑操作更新目标文本。
+
+Goal 版本的串行 `typecheck → lint → test → build` 全部通过，1545 项中 1542 通过，3 项既有跳过。47 项 Goal、SessionStore 和浏览器协议定向回归通过。门禁日志见 `.cache/deepseek-stock-client/goal-final/`。文档链接、988 项双语键及 diff 检查通过。最新构建版已在本机打开并选择 OpenCode Go 的 `deepseek-v4.1-flash`。模型交互验收使用离线供应商。
+
+功能对齐仍进行中。团队成员任务投影、插件安装市场和二进制文件的模型读取仍待继续映射和验证。目标编辑命令的附件和 Skill 管理也待接入。开发和安装入口见 [状态与终端契约](architecture/STATE_AND_UI.md#本地网页工作台)。
+
+## DeepSeek Harness 风格网页工作台（2026-11-23）
+
+新增 `everpeace web`，在启动目录打开浏览器工作台。界面使用固定提交的 DeepSeek Harness React 组件、主题和样式，复用生产 Agent、会话、权限、沙箱及编码验证。网页支持会话恢复、切换模型、流式回复、工具详情、问答、批准与拒绝、取消，以及刷新时接回同一个任务。模型凭据由宿主密钥环提供。
+
+实际浏览器用离线模型走通批准、拒绝、取消、工具展开、刷新恢复、模型选择和中英文主题切换。离线集成测试验证了会话共用、重复审批拒绝、权限变化后取消和同源访问。前端依赖已同步两个冻结 evaluator lock，并通过八项离线合成评测的基线、故障和修复证明。此前的付费评测证据继续使用原评测身份。
+
+入口可用 `pnpm dev web` 或构建后的 `node dist/cli/index.js web`。源码出处及接入契约见 [网页工作台](architecture/STATE_AND_UI.md#本地网页工作台)。
+
+最终串行 `typecheck → lint → test → build` 全部通过。共 1535 项测试，1532 通过、3 项既有跳过。构建版 CLI 冒烟验证页面、静态资源、认证事件流及 MIT 许可，打包清单核对包含这些资源。浏览器验收和运行时集成均使用离线模型。
+
+## Memory 事实评测接续（2026-11-24）
+
+用户要求继续既有记忆评测并立即启动。核对旧批次的最终退出收据，`facts-002` 于北京时间 11 月 20 日 23:12 以 `coding_usage_unknown` 退出。编码 38 项结算，37 通过、1 失败，公开问答 0/4500。失败点是 `numeric-policy/off/repetition2/stage2`，记录一次 `coding:transport_failure` 且用量未知。两代已知用量合计 2,917,465 tokens，历史未知请求确数不可推断。`shared-facts-003` 随后因 `blocked_dependency_failed` 退出，新增批次和模型请求均为零。
+
+首个新 S 根 `.cache/memory-longmemeval/facts-003` 的 `typecheck`、`lint` 通过，`test` 在浏览器目录选择场景的审批连接检查失败，1559 项中 1555 通过、3 个既有跳过。定向复查重现同一断言，按首败规则未执行 build 或模型请求。已让原版事件答复要求持有接收该事件的活动连接，更新离线 fixture 按生产协议提交答复。失败门禁及覆盖审计保留原目录。
+
+修正后使用新根 `.cache/memory-longmemeval/facts-004`，沿用 `--fact-memory --data-cache <facts-002> --continue-from <facts-002>`。继承 36 项属于完整已验证链的编码结果，其余 36 项所属的未完成链从初始 fixture 执行。继续使用本机 OpenCode Go `deepseek-v4.1-flash`、原三臂三次及预算配置，系统 keyring 登记可用。普通 resume 和未知用量停止规则沿用。
+
+新队列根 `.cache/memory-suite/shared-facts-004` 绑定 `facts-004` 的新 preflight，复用固定下载缓存并重新生成、审计完整计划。独立 Node 5 项和 Python 6 项检查以及 Bash、启动器语法检查通过。启动器 `.cache/memory-suite/restart-20261124.mjs` 分别记录 S 启动和队列准备、覆盖审计及启动日志。
+
+`facts-004` 的 22 项原版网页协议回归全部通过。正式 preflight 串行通过 `typecheck → lint → test → build`，1559 项中 1556 通过、3 个既有跳过、零失败或取消，编码夹具证明与原生沙箱探针通过。`preflight.json` 和摘要收据冻结源码、构建及运行版本。全题复核 `scope-audit-001.json` 确认 500 个固定题目全部覆盖，每题九项，共 4500 项。
+
+北京时间 13:42，`facts-004` 由本机启动器启动，PID 2404。六项事实烟测全部通过，20 条请求计量完整，已知 5828 tokens。13:46 检查时编码 38/72 通过，包含 36 项继承和 2 项新结果，新结算编码用量 171095 tokens、零失败及未知结算。公开问答仍待编码完成。旧批次失败和未知用量仍在接续来源账本中。
+
+北京时间 13:45，`shared-facts-004` 通过完整覆盖审计并启动，PID 39356。审计确认七个数据设置的 12647 个问答实例全部进入 1636 批计划，共 113823 个回答项。13:46 核对队列存活并处于 `waiting_dependency`，零批次、零模型请求，S 完整成功结算后自动发请求。V2 仍待多模态 reader 与评分流程验证。两边的进程状态以 `status.mjs`、Bash `status` 和各自退出收据为准。
+
+13:48 再核对时，旧故障所在的 `numeric-policy/off/repetition2` 四步链均通过，编码合计 40/72，当前批次已有四项新通过、已知 338244 编码 tokens、零新增失败及 unknown。两个进程均存活。新增本地只读核对入口 `.cache/memory-suite/audit-completion-20261124.mjs`，运行中读取进程与退出状态，收到队列成功退出收据后逐项对照 S 报告和七组批次评分键。已实测运行中分支，终态待实际结算。
+
+14:21 核对 `coding/live-result.json`，72/72 项编码通过并完整计量，36 项继承、36 项新通过、零失败或跳过。新编码消耗 2701117 tokens。S 已开始公开问答，2/4500 项完成评分，事实记忆臂正在建库。该快照仍含两个在途公开请求，后续以逐项账本和最终报告为准。
+
+14:22 `facts-004` 以 `service_error` 退出。公开题 2 项完成评分、2 项失败、4496 项未运行。两次失败均为 `07741c44` 的事实记忆提取，分别是 repetition 1 的历史序号 17 和 repetition 2 的历史序号 15，均记录 `und_err_socket`，请求已关闭，用量未知，零未决。当前阶段已知 2833489 tokens，含祖先已知 5750954 tokens，整条计量不完整。`shared-facts-004` 同分钟以 `blocked_dependency_failed` 退出，跨数据集模型请求仍为零。
+
+14:23 通过现有客户端核对模型目录，HTTP 200，包含固定模型，零推理请求。14:24 的只读接续核对确认 72 项编码可继承、两项失败与两个 unknown 可保留、4496 个未运行项可识别，零未决请求。收据在 `.cache/memory-suite/facts-004-go-models-probe.json` 和 `facts-004-recovery-audit.json`。已向用户询问采用探索性未运行项接续并调整七组依赖，或保留严格口径开展新全量运行。等待选择期间保留原始退出与账本。
+
+断流请求的账本耗时约 19.06 秒和 28.05 秒，均早于提取的 60 秒本地期限。账本落盘时间相差约 0.51 毫秒，支持优先排查共享连接路径，现有记录无法定位代理、链路或上游节点。单独延长提取期限缺少证据。
+
+## Memory 未运行项接续启动（2026-11-27）
+
+用户再次要求继续测试，按已记录的 `continue-unrun` 授权创建 `.cache/memory-longmemeval/facts-005`。它绑定 `facts-004` 的父清单和 preflight，保留 72/72 编码通过结果、2 个已完成公开项、2 个失败公开项及其 2 个 unknown 请求，只运行其余未运行项目。新候选的 `typecheck → lint → test → build` 已通过，测试结果 1556 pass、3 个既有 skip、0 fail。
+
+新跨数据集队列 `.cache/memory-suite/shared-facts-005` 已重新准备并通过完整覆盖审计，1636 批、12647 个问答实例、113823 个回答项。S 接续进程 PID 16364，队列 PID 25900。北京时间 10:54，S 已结算 72 项公开结果，其中 69 completed、3 个失败，自动评分正确 31 项，当前 2 个请求在途，新增阶段已知用量 4059453 tokens。新增失败是题目 `41698283` 的 repetition 3 learned-memory，生产提取返回 `MemoryExtractionError`，未产生新的 unknown。队列仍等待 S 结束，未发送跨数据集模型请求。
+
+## Memory 接续候选与网络重试（2026-11-27）
+
+`facts-005` 随后在 74 项处以 `sample_runtime_error` 停止，最终保留 69 个 completed 和 5 个 failed，所有请求已结算。新增失败包含题目 `16c90bf4` 的 learned-memory 运行时错误，以及题目 `41698283` 的 EvidenceFailure 和 MemoryExtractionError。原始账本与结果全部保留。
+
+`facts-006` 的首次 preflight 遇两项网页测试 `fetch failed`，随后身份摘要因 native 测试重建变化而拒绝。`facts-007`、`facts-008`、`facts-009` 的公共资源准备连续遇到 TLS 连接失败。没有启动模型请求。使用已验证的 `facts-005` 静态数据、评分器和许可证缓存生成 `facts-010`，其单项网页测试失败后同样触发构建摘要变化。上述候选均保留为失败证据。
+
+缓存准备脚本 `.cache/memory-longmemeval/prepare-cached-continue.mjs` 通过父批次的固定文件摘要、管线和配置校验后生成新清单。`facts-011` 已通过完整 preflight，包含 72 项编码保留、74 项公开结果保留，69 个 completed、5 个 failed。其接续进程 PID 28844 已启动，新的跨数据集队列 `.cache/memory-suite/shared-facts-006` 已完成 1636 批覆盖审计并等待该 S 批次结束，队列 PID 19980。北京时间 12:05，S 已结算 101 项公开结果，其中 96 个 completed、5 个 failed，自动评分正确 43 项，当前 2 个请求在途，新增阶段已知用量 1848703 tokens。
+
+`facts-011` 在 103 项时以 `sample_runtime_error` 退出，累计 96 completed、7 failed，所有请求结算。`facts-012` 由缓存接续脚本从该父批次重新冻结，继承 72 项编码、103 项公开结果，完成 preflight 后启动，进程 PID 31228。新的 `shared-facts-007` 已完成覆盖审计并等待 S，队列 PID 920。北京时间 12:51，S 已结算 137 项公开结果，其中 130 completed、7 failed，自动评分正确 58 项，当前 2 个请求在途，新增阶段已知用量 2122438 tokens。
+
+`facts-012` 在 139 项时以 `sample_runtime_error` 停止，累计 130 completed、9 failed，所有请求结算。`facts-013` 继承该结果并通过 preflight，启动后在 146 项再次以相同停点退出，累计 135 completed、11 failed。新增失败包含题目 `4c36ccef` 的 learned-memory EvidenceFailure。`shared-facts-007` 和 `shared-facts-008` 均因依赖失败退出。连续接续候选均保留原始账本和构建收据，未将失败样本重试为成功。
+
+定位发现 `MemoryRequestGate` 会把已设置的 `service_error`、`usage_unknown` 或请求身份错误再次改写成 `storage_failed`，导致独立样本服务暂停升级为整批终止。修复保留既有 EvidenceFailure 停止原因。Memory 批处理、事实管线和服务定向回归共 25 项通过，typecheck 通过。`facts-014` 绑定修复后的源码，72 项编码和 146 项公开结果保留，140 completed、11 failed。新 S 进程 PID 24748 已启动，`shared-facts-009` 队列 PID 26680 已完成覆盖准备并等待依赖。北京时间 15:19，S 已结算 187 项公开结果，其中 175 completed、12 failed，自动评分正确 76 项，当前 2 个请求在途，新增阶段已知用量 2447498 tokens。新增失败是 `a08a253f` 的 MemoryExtractionError，未触发整批停止。
+
+## Memory 跨数据集 Bash 队列与操作交接（2026-11-20，历史）
+
+**交接最新快照（UTC15:00）：** `facts-002` PID1104仍存活，smoke已通过，编码29/72通过（24个继承项+5个本次新结算项），当前为`numeric-policy/on/repetition1/stage2`，本阶段已知341408 tokens、零失败/unknown，公开题0。`shared-facts-003` PID22008仍为`waiting_dependency`，全题覆盖审计已通过，新增队列仍为0批执行、0模型tokens；它会等待`facts-002`完整成功结算后才发请求。以上是运行快照，不代表最终完成成绩或完工时间。
+
+**最终启动核对（UTC14:58）：** 新S `facts-002` 的PID1104存活，六项smoke全部通过（20次请求/5897已知tokens/零unknown），编码27/72通过，其中24继承+本次3通过；当前为numeric-policy/off/repetition1/stage4，公开题尚未开始。本阶段编码已知186826tokens、零失败/unknown，历史父批次计量缺口仍保留。
+
+随后的同轮核对：上述stage4也已passed，当前28/72（24继承+本次完整四步链），本阶段编码已知268052tokens。原先失败的该链本次重新从初始fixture完成，不能据此清除旧失败或断言网络根因已修复。
+
+**新增Bash队列已实际启动**：`shared-facts-003` Node PID22008（Git Bash父PID11504），UTC14:57:50启动，状态`waiting_dependency`，等待`facts-002`完整成功结算；不是新增七组模型任务已经完成或同时请求。`coverage-audit.json`在UTC14:57:49确认12647条问答实例全部且仅一次进入1636批计划，每题三臂三次共113823回答项，输入/标签SHA、历史截止点和有效时间字段均通过。队列当前0已执行/0失败/0新增模型tokens。原`shared-facts-001/002`准备失败与原S的失败全部保留，不作为成功分母。
+
+| 新增数据设置 | 全量问答实例 | 批数 |
+| --- | ---: | ---: |
+| LongMemEval Oracle | 500 | 500 |
+| LoCoMo 发布版QA | 1986 | 84 |
+| PersonaMem-v1 32K | 589 | 39 |
+| MemoryAgentBench 四分片 | 3671 | 253 |
+| PersonaMem-v1 128K | 2727 | 136 |
+| PersonaMem-v1 1M | 2674 | 124 |
+| LongMemEval-M | 500 | 500 |
+
+以上为不同数据设置的实例数，不宣称底层题目互不重复。V2仍因多模态协议未接入而明确blocked。证据路径：`.cache/memory-suite/shared-facts-003/{manifest.json,coverage-audit.json,state.json,queue.stdout.log,queue.stderr.log,launches/}`；准备器最后的`preparation-state.json`停留在project是历史阶段记录，当前状态以`state.json`为准。队列PID和S PID须每次现查，不能引用本次快照当实时状态。
+
+最终新增脚本定向Node五项/Python六项通过，覆盖负索引、流式边界、未知用量、历史隔离及接续的24+48依赖检查；定向oxlint和Bash语法通过。主仓库四门禁在S重启前已重跑通过（下文保留原先未重跑的阶段记录）；公共文档183条路径、959项双语检查通过，diff检查通过。未更改版本、提交、推送；活动S和队列均已冻结，继续开发前应按下面pause/stop规则处理。
+
+**当前有效运行（UTC14:52）：** S接续批次 `facts-002` 已通过正式四门禁和编码fixture/native探针，由`.cache/memory-suite/start-recovered.mjs`自动启动，真实模型进程PID1104、UTC14:52:32启动，正在重新跑事实smoke。生产验证为1534tests/1531pass/3既有skip/零fail，四门禁耗时约1.473/0.981/343.096/1.797秒。当前源码digest仍为`9e114cc6630db220bf6b75a8f03362680ed2c36dd3a478a8183ad2f8d334928c`，新构建digest为`2f8054385e1580269dd0d7b09bf112f7acc38a46bb76a57ca6b44d107cebb0d0`；不要用旧facts-001的构建收据恢复。
+
+本机隐藏接续器PID28540，状态`.cache/memory-suite/recovery-state.json`；在S启动后通过Git Bash准备`shared-facts-003`，使用SHA验证的完整`download-cache`，成功后自动审计全题覆盖并启动queue。准备日志为`.cache/memory-suite/prepare-shared-facts-003.stdout.log`和对应stderr；新S日志为`facts-002/live.stdout.log`、`live.stderr.log`。状态命令：`node .cache/memory-longmemeval/status.mjs .cache/memory-longmemeval/facts-002`，现在会区分24个继承项与本次新结果，并保留历史unknown。当前仍禁止修改冻结src/native/dist或重跑build。
+
+**最新恢复进度（UTC14:46）：** 用户确认网络恢复并要求继续。原S `facts-001` 实际于UTC14:43:11以`coding_usage_unknown`退出；29项编码结算中27通过、2失败，公开题0。第28项独立验收虽通过，宿主为`checkout_run_failed`，不能算完成；第29项为`checkout_cancelled`且usage不完整。状态快照按缺失账本保守显示1项unknown，但正式campaign账本`unknownRequestCount:null`，未知请求确数不可推断。原S已知总tokens1819383，历史计量不完整。
+
+已创建S接续根`.cache/memory-longmemeval/facts-002`，固定父来源摘要，继承完整验证的24个编码cell；其他48个cell的任务链从干净fixture重跑，不继承原部分链。正在通过正式`pnpm benchmark:memory-batch preflight <绝对根>`重新执行四门禁，随后启动live；不是对unknown原任务普通resume。先前直接用node调用preflight被入口要求拒绝，在检查执行前退出，已改用pnpm。
+
+新队列`shared-facts-002`的M下载于2582115037字节网络失败，接续器已退出，未发新模型请求。用户确认恢复后实测HTTP Range返回206；用`.cache/memory-suite/recover-download.mjs`在独立`download-cache`复制完整可验证缓存、补154985040字节，最终2737100077字节SHA=`9d79e5524794a2e6900a3aa9cb7d9152c5a3e8319c9a87c25494ba1eacee495f`与固定HF LFS一致。原partial和失败根不改写。新增prepare末尾可选缓存根参数，只有URL/SHA一致的完整资源才复用。
+
+后续有效队列将使用`shared-facts-003`并依赖S的`facts-002`，旧`shared-facts-001/002`都是保留的准备失败证据，不能再运行旧命令。正式启动时间和PID待下文追加。队列已修正成功依赖检查，合并接续的24个验证继承项和新编码日志，历史unknown仍以`historicalLineage`披露。
+
+用户要求解释耗时、安排其他记忆 benchmark、制作并启动轮批次 Bash，随后明确要求把流程写入本交接。本轮继续使用本机 DeepSeek，保留原有全部未提交修改；未修改活动候选的 src、测试、package/lock、native 或 dist，未提交、推送或改版本。完整流程与评分边界见 [MEMORY_SUITE](benchmark/MEMORY_SUITE.md)，入口为 `scripts/benchmark/run-memory-suite.sh`。
+
+### 操作流程
+
+本机使用 Git Bash `D:/GitBash/Git/bin/bash.exe`，不是 System32 的 WSL shim；Node 为现有 Windows Node，Python 环境在 `.cache/memory-suite-python/Scripts/python.exe`。依赖固定于 `scripts/benchmark/memory-suite-requirements.txt`。示例以下从仓库根在 Git Bash 执行：
+
+```bash
+bash scripts/benchmark/run-memory-suite.sh prepare \
+  .cache/memory-suite/shared-facts-003 \
+  .cache/memory-longmemeval/facts-002 \
+  .cache/memory-suite-python/Scripts/python.exe \
+  .cache/memory-suite/download-cache
+bash scripts/benchmark/run-memory-suite.sh run .cache/memory-suite/shared-facts-003 --live
+bash scripts/benchmark/run-memory-suite.sh status .cache/memory-suite/shared-facts-003
+bash scripts/benchmark/run-memory-suite.sh pause .cache/memory-suite/shared-facts-003
+bash scripts/benchmark/run-memory-suite.sh resume .cache/memory-suite/shared-facts-003 --live
+bash scripts/benchmark/run-memory-suite.sh stop .cache/memory-suite/shared-facts-003
+```
+
+prepare 的根必须不存在，不要对已经准备或失败的根重复执行。pause 等当前批完成后暂停；resume 只接受 `paused` 且原进程已退出。stop 立即取消，可能留下 unknown；不能当作必可恢复的暂停。失败/unknown 需要保留证据、诊断并建立新的候选/证据根，不自动重发。不要同时启动多个队列；进程锁防重复。
+
+目录顺序为 Oracle → LoCoMo → PersonaMem 32K → MemoryAgentBench → PersonaMem 128K → PersonaMem 1M → LongMemEval-M，各取一批再轮转，每批至多25题，三臂三次回答；同一历史按截止点递增建库并复用。V2 单列 blocked（多模态能力/评分未接入）。等待当前 S 进程退出、完整4500项、编码72项和smoke成功且计量完整后才发新模型请求；依赖失败则停，不因为退出码0就放行。新队列三次回答复用一次建库，不与当前三次独立建库混算。
+
+原 S 至少71601次历史提取+4500回答+4500评分，是耗时的主要原因；并发二的理想约77.8小时只是历史已知请求估算，4–6天为有条件估计。全量新队列包含更长历史，尚无可靠总完工时间，不用短smoke速度外推。MAB摘要使用token F1、推荐使用严格标题Recall@5，与官方特殊指标不同；LoCoMo是发布caption的文本QA，不是图片/事件摘要；均在新manifest与文档明确披露。
+
+### 当前证据
+
+首个准备目录 `shared-facts-001` 于UTC14:19启动，在PersonaMem128K的17个`end_index=-1`处停止，未调用模型。修正为与官方`context[:int(end_index)]`一致的负索引切片，增加真实负索引回归；原失败目录/日志保留。新目录 `shared-facts-002` 于UTC14:21重新准备，日志 `.cache/memory-suite/prepare-shared-facts-002.stdout.log`、对应stderr。完成后的队列状态、PID与完整数量在本段追加实际证据。原S在UTC14:14:40仍为PID34600存活，编码19/72全部通过、零已知失败/unknown，公开题未开始；这是时间点快照。
+
+后台接续器 `.cache/memory-suite/enqueue.mjs` 于UTC14:23:49以隐藏本机Node启动，PID11352，等待准备进程PID8092产出冻结manifest。随后自动运行 `.cache/memory-suite/audit-plan.mjs`，逐组核对输入/标签SHA、全题计划唯一覆盖、历史截止点、有效日期和输入投影，再通过Git Bash启动队列。监控 `shared-facts-002/enqueue-state.json`；审计为 `coverage-audit.json`、`coverage-check.stdout/stderr.log`，队列日志为 `queue.stdout/stderr.log`。该接续器不重试失败，不发模型请求；准备超时/异常或审计失败就停止。已经安排自动接续，勿另开重复run。UTC14:21:48原S快照为25/72编码通过、零失败/unknown、公开题0，PID34600存活。
+
+新增脚本离线验证：Node五项、Python六项通过；脚本定向oxlint及Bash语法通过。Node使用真实生产事实存储/提取适配器、合成模型响应验证跨批次只新增一段提取、早题不见后文、unknown禁止写入/续跑、输入hash变化和依赖完整性检查。全量离线投影核对LoCoMo1986题/10历史、PersonaMem32K589题/37历史、MAB3671题/146行。检查发现并修正无日期记录存储失败，以及MAB重复上下文导致题号冲突；原失败投影保留在`.cache/memory-suite-projection-check/`，没有模型请求。当前活动S禁止重建，故未重跑主仓库四门禁；上轮四门禁不能作为新增脚本的全量验收。
+
+后续检查：先读新队列`state.json`和原S状态，确认PID及退出收据；`launches/`保存每次启动/退出，`batches/*/requests/`保存全部请求账本，`answers/`及`scores.json`用于逐题复核。`status`的knownTokens只汇总已结算批次，不含在途消费。运行中不要编辑冻结脚本、生产源码或dist；先pause并等待结算，再为修改建立新根。数据准备失败也不可删去失败证据伪装首跑成功。
+
+## 长程实验进度与全题覆盖核对（2026-11-20）
+
+用户要求确认编码是否继续、完成时间及必须跑全部题目。UTC 13:59:18 核对 `facts-001` PID 34600 存活，编码 6/72 completed 且全部 passed、零 failed/unknown，正在 form-processing/on/repetition1/stage3；smoke 仍为 6/6、6028 tokens，编码已结算已知 354772 tokens，公开题尚未开始。未重启、增加并发或修改运行中候选。
+
+新增离线 `scope-audit-001.json` 及其复算脚本：固定数据原始 SHA 与准备收据一致，500 个唯一题目 ID 均进入计划、零 missing/extra，每题 9 项，三臂各 1500 共 4500；不是从更大 S 题库抽样。共有 23867 个历史 Session，三次独立建库至少 71601 次 Session 提取，另 4500 次回答与 4500 次评分，分窗可能增加请求。用户“全部题目”要求由当前完整 S 计划覆盖；不得缩成之前 100/11/12 题实验。
+
+只读复算旧 wide 两批的 2727 条已知提取耗时均值约 7.443 秒、回答 4.367 秒、评分 1.637 秒，排除旧 60 条 unknown。并发二的理想请求耗时约 77.77 小时，不含存储、分窗、任务串行限制、失败和修复；当前初步预计 4–6 天，非保证完成日期。编码按初期吞吐约还需 1–2 小时，须随实际进度更新。没有用 smoke 的短输入速度推断全量历史速度。
+
+核对官方 [LongMemEval](https://github.com/xiaowu0162/LongMemEval)：原版每份 S/M/Oracle 各含 500 评测实例，区别是历史范围；当前运行的是 cleaned S 全部题。官方另有独立的 [LongMemEval-V2](https://github.com/xiaowu0162/LongMemEval-V2)，含 451 道面向多模态 agent 轨迹的题，现有入口未接入；不得把当前 S 全题覆盖称为 M/Oracle/V2 全部设置已运行。本次只读检查与文档补充，未改源码/测试/依赖/构建，未追加模型请求。
+
+## DeepSeek 长程事实记忆实验启动与入口修正（2026-11-20）
+
+用户要求立即启动记忆长程实验，随后明确继续使用 DeepSeek，遇到问题修改流程。读取当前 Git 状态并保留所有既有 Memory reader/wide 等改动；本轮不提交、不推送。新证据根为 `.cache/memory-longmemeval/`，旧 tracked 差异备份在 `before.patch`，模型登记与系统 keyring 可用性已核对，只输出布尔状态。旧实验无活动进程，原 015 的 pending 与历史失败不改写。
+
+启动检查发现全量入口仍只使用 `extractMemoryLessons`，不能评估已集成的普通对话事实管线。新增显式 `prepare --fact-memory`，在清单和报告中标识 facts；保留旧默认 lessons 及其历史语义。复用生产事实提取、存储与默认 snapshot，不修改普通 Memory 默认或实验 reader。六项实际历史问答 smoke 全部通过才进入 72 项编码 pilot 与固定 500 题三臂三次的 4500 项公开计划；task/campaign budget 延用协议的 null。恢复提取按 Session 分开编号，unknown 在事实提交前拒绝；公开接续禁止混合 facts 与 lessons。
+
+`standard-001` 是发现入口差异前的离线准备及预检，未发起模型请求；四项命令执行后因 `source_identity_changed_during_checks` 拒绝冻结，不作为最终代码验证。最终 `facts-001` prepare/preflight 均退出 0，串行 typecheck/lint/test/build 约 1.374/0.963/332.192/1.613 秒，1534 tests、1531 pass、3 既有 skip、零 fail/cancelled；12 项编码夹具 proof 和原生 sandbox 探针通过。新增六项回归覆盖恢复编号、unknown 禁止写入、无记忆/BM25 不提取、旧清单和跨管线接续、smoke 错误与成功检查点恢复。此前定向两组均 17/17；新增成功恢复用例随后纳入最终全量。182 个文档路径和 959 项双语检查通过。
+
+当前候选基线 `fecfdcc8d3cf4552bc150590f80af5dd43e95238`（dirty 工作区），sourceDigest `9e114cc6630db220bf6b75a8f03362680ed2c36dd3a478a8183ad2f8d334928c`，buildDigest `39aca0e80faaaeb1d28ba2291b9142b617d6fd8bc67c3836e4ee1565be080597`。2026-11-20 UTC 13:52 已通过隐藏本机 Node 进程启动 `facts-001`，PID 34600；实际 process.json/launch.json 记录启动身份，授权参数在 authorization.json。UTC 13:52:33 采样：六项 smoke 进行中，10 条请求记录、已知 2522 tokens、2 在途、零 closed unknown，编码及公开题尚未开始；这是启动快照，不代表能力提升或完整计量。
+
+只读监控：`node .cache/memory-longmemeval/status.mjs .cache/memory-longmemeval/facts-001`。进度及错误分别在 `facts-001/live.stdout.log`、`live.stderr.log`；编码日志为 `coding-live.log`，账本为 requests 与 coding 下的独立记录。取消入口是在该批次创建 `cancel.request`，私有 runner 每秒检测并触发同进程 SIGINT，让既有 runner 结算与清理；不要强杀后删 pending。运行期间禁止改写冻结源码、测试、依赖与 dist，故障后先保留结算证据再为修复创建新候选。当前事实模式采用原严格停止政策，不继承旧批次 unknown 或重试失败。
+
+启动后复核（UTC 13:54:20）：六项事实 smoke 6/6 正确，20 次请求共 6028 tokens，全计量、零 pending/unknown。编码首项 form-processing/off/repetition1/stage1 为 passed、completed/verified，独立验收通过，58103 tokens 全计量；第二项正在执行，公开问答尚未启动。`startup-verification.json` 绑定当前源码/构建摘要并核对 smoke 与首项宿主/独立验收。后台仍运行，不把启动样本当作 72 项或 4500 项完成，不宣称普遍质量提升。
 
 ## 流清理修复合并 main（2026-11-14）
 
@@ -149,6 +410,131 @@ ANSI 显式128步接续仅复制已有修改到 native-continuation-001，新 Se
 ### 提交树验证与推送
 
 用户已明确授权本轮修复提交和推送。独立提交树只包含本轮十九个文件，原有 Memory reader／wide 及其报告、脚本入口和测试调整继续留在本地。独立 `submit-001/gates-001` 串行四门禁全通过，耗时约 2.570／2.340／335.099／2.152 秒；1506 tests、1503 pass、3 个既有 skip、零 fail／cancelled。956 份代码、测试、依赖和工作流输入在门禁后逐项摘要一致。该提交树的完整 `submit-001/security-001` 也通过；原混合工作区的验证记录与失败均保留，不混为同一代码身份。提交推送目标为 `codex/dependency-pr-compat-20261109`，提交使用 `[skip publish]`；Release 仍只允许手动 dispatch，CI 触发条件保持不变。实际提交 SHA 与远端分支核对收据保存在本轮私有提交证据中；本次没有合并、展示版本、tag 或 Release 操作。
+
+## 本地项目迁移到 D 盘（2026-11-07）
+
+用户要求将完整项目移到 D 盘，并在迁移完成后删除 C 盘原项目文件夹。准确路径保存在私有迁移收据中。**原 C 盘目录及隔离目录均已移除，不保留 junction 或另一份 C 盘项目。** 首轮因文件占用与自动审批拒绝而未完成的状态已结束：用户随后明确要求关闭占用程序，定位并关闭旧目录的 REPL 与文件监听后台进程，协调退出后完成目录切换和清理。最后 23 个小文件经校验后完整移至 D 盘私有迁移备份，C 盘已无残留目录。清理前新发现的两个 Git 检查点已本地导入 D 盘，原 Git 元数据另有私有归档。旧项目路径不存在时，全部依赖真实路径、类型检查、tsx 启动器、原生依赖补丁和关联 worktree 检查均通过。 后续开发使用 D 盘目录；当前聊天的历史工作区路径不代表建议使用的位置。
+
+原始 588475 个普通文件、76584 个目录和 600 个链接均已完整复制并校验；普通文件逐一比对内容／SHA-256，校验后再次检查完整目录清单和大小／修改时间。Git HEAD、暂存 diff、工作区 diff 及全部未跟踪文件在迁移前后保持一致。`.git`、`.cache`、`node_modules`、私有实验账本与全部既有未提交改动均保留。
+
+为使 D 盘独立可用，修正 600 个指向旧项目内部路径的目录／文件链接，以及 88 个依赖生成文件中的旧路径；用 `git worktree repair` 修复关联检出的 Git 指针。仅修正链接和生成启动脚本，不批量改写历史实验清单、日志、评分或原用量。迁移后 串行 typecheck → lint → test → build 均通过，详细证据在同级 `.everpeace-migration-20261107-001/`。本次未改源码、测试、依赖清单、锁文件或展示版本；未提交、推送或启动真实模型请求。
+
+## Memory 高失败率离线诊断（2026-11-06）
+
+用户要求读取交接、寻找当前记忆系统失败率高的原因。本轮只复算已有 wide-100 证据、读取当前实现与回归，零模型／网络／编码器请求；未修复生产策略、重试旧失败、改变旧评分或启动新实验。保留开始时全部 tracked／untracked 改动。诊断产物在 `.cache/memory-diagnosis-20261106-001/`：`failure-analysis.json`、`recall-analysis.json`、`coverage-analysis.json`，各有离线脚本与输入摘要；脚本排他写入，复跑需使用新输出目录。模型已结束的原结算仍见下节。
+
+### 已确认原因
+
+1. **大多数失败发生在回答之前。** 复核3141个唯一请求、100个建库结果和300个公开回答项：180 failed 中168项为56库失败的三臂连带结果，另外12项是 reader 流程服务失败；120 completed 中另有20项自动判错，不能把这20项与180基础设施／构建失败混称。新89库共4265个历史Session，中位47段（41–62）；新成功库需要41–55次提取，中位47。48/2775提取请求服务失败，单请求约1.73%，在“数十次必须全部成功”链路中放大；仅作独立同分布示意，连续48请求至少一败约56.7%，不是网络因果模型。失败库已有4613945 known tokens，约占本轮全部已知消耗40.4%；提取占全部已知消耗约95.3%。
+2. **服务错误类型与超时边界已进一步拆清。** 全部60个unknown均有服务失败记录：28 timeout、14 econnreset、17 und_err_socket、1无码，均未保存HTTP状态。提取48次包含24 timeout／9 reset／14 socket／1无码；24个timeout集中60.012–60.138秒，与生产提取60秒配置一致。其余12次为answer10／evidence1／judge1。另有4个提取网络失败耗时超过60秒，含约401秒异常；现有耗时包含账本操作且缺乏完整阶段时间，不能将全部故障归因于该超时设置，也不能判定代理或服务端根因。只读models元数据成功不足以证明生成链路健康。
+3. **格式和输出预算是另外的真实失败。** 五条completed响应仍为非法JSON，离线复算发现未转义引号、`=>`代替冒号、括号／字段位置错误等；输出264–1095 tokens，不能归为4096截断。另两条确为incomplete且output恰好4096。生产提取24000字符窗口要求保留事实与逐字引文，没有按预计输出密度分窗。首批旧分类造成另一个库受整批停止影响，这项原缺陷已在上一轮修复；本轮未重复计作新故障。
+4. **语义召回通常没有空间生效。** 对全部44个完整上下文重算生产current选择并逐条匹配冻结前缀／全文：37/44零语义追加，且都是剩余空间装不下语义前八名中的任何一条；新增33库中为28/33。东京题BM25占7928/8000字符，Suica与TripIt的BM25名次143／27，语义候选名次7／3，条目353／504字符，剩72字符无法装入。家种食材题BM25占4449字符，MMR添加四条后为6448；用户樱桃番茄／薄荷事实语义第6、308字符，仍有1552空余却已触及四条上限，另一个罗勒／薄荷事实语义第17、在前八候选池外。四个实际追加项均为助手历史建议，包括泛化菜单、苦味酒及节日食品；不是用户拥有食材的证据。
+5. **词项噪声、reader利用和评分缺口并存。** 东京题第一名护肤事实只由m／bit／about贡献；家具题第一名是周末朋友工作困扰，更换dresser／mid-century风格事实第23。I'm拆出的m及about、weekend等泛词挤占预算，家种事实BM25为零。家具已有目标事实仍未完整用于最终答案；两阶段选择仅从已有正文ID挑选，不能找回库内遗漏。原三题九答严格Agent审计0/9、自动两阶段三题yes的分歧继续保留，未作人工复核或重评分。
+
+### 验证与下一步边界
+
+事实来源、原始账本与评分保持不变：失败复算校验2531个输入摘要，三题召回复算及44上下文预算审计分别校验自己的输入；所有读取前后摘要一致。当前源码、package／lock及冻结收据列出的全部251项仍匹配上一轮实验身份。现有wide与semantic定向回归17/17通过，零fail／skip（`focused-tests.log`）；不把它记为新的真实模型质量成绩。本轮只补专题和交接，未重跑完整typecheck／lint／test／build，未改src、tests、依赖或dist。182个文档路径／链接及git diff --check通过，两个文档的原有正文完整保留；收尾收据为`closing-verification.json`。
+
+后续建议优先处理建库链路可靠性和可定位的请求阶段计时，再在新候选中验证检索预算分配／基线可替换性及用户约束证据覆盖，最后检查reader使用和评分宽松问题。完整保留全部BM25基线的现有约束会限制语义修复；改变该设计须明确记录新候选与无损必要证据验收，不能用专用实体词典补已知题。未知请求不自动重发、部分库不冒充完整库；本次查因不授权付费重跑或扩展搜索。
+
+## 接手摘要（2026-11-06）
+
+本轮 Memory 实验已结束，无活动模型请求。100题的调度全部结算，但只有42题至少一组完成评分、36题三组均完成；不能称为100道有效问答。普通 Memory 默认继续 `current`，未采用新候选，未启动节省实测。本次整理仅更新本文件；以下历史“运行中”“当前”等字样均按各段当时的时间理解。
+
+### 结果与计量
+
+| Reader | 自动正确／计划 | 完成 | 失败 | 跳过 |
+| --- | ---: | ---: | ---: | ---: |
+| 原 reader | 33/100 | 41 | 59 | 0 |
+| 偏好利用 reader | 32/100 | 39 | 61 | 0 |
+| 证据选择＋偏好利用 reader | 35/100 | 40 | 60 | 0 |
+
+三组合计120/300回答项完成、180失败；保存121条回答正文，其中1条评分失败，smoke为30/30正确。已知消耗 **11422318 input+output tokens**，另有 **60次closed unknown**，pending为0；未知用量不能按零消费处理，也不能由后续成功清除。完整调度不等于能力或计量验收通过：`scheduleSettled=true`，`complete=false`、`meteringComplete=false`、`adoptionEligible=false`。
+
+复用原11套完整库，新89题建库33成功、56失败；失败包括48次服务故障、5次非法JSON、2次输出不完整、1次受首批停止影响。共3141次模型请求，均一次attempt、无重发，最大并发二；服务故障的具体网络根因尚未确认。用户曾明确授权本批预算为null，并选择冷却后继续未运行题；本批已按固定100题范围结束，当前整理不启动新实验。
+
+### 未解决的问题与后续定位重点
+
+1. **建库可靠性**：先区分服务故障、非法JSON和输出上限；保留失败和未知账本，不将部分库当完整库。后续离线研究可复用本轮33套新增完整库与原11库，不必重新提取全部历史。
+2. **必要证据漏召回**：东京题`0a34ad58`的已有Suica／TripIt、家种食材题`06f04340`的樱桃番茄／薄荷均已在事实库，却未进入正文。先审计候选排名、预算和干扰项，不能用来源数量增加替代必要事实命中，也不能为已知题添加实体词典或题号规则。
+3. **已召回证据未完整利用**：家具题`57f827a0`的更换dresser计划和mid-century modern风格已可见；候选用到风格，但仍未明确照顾更换计划，应继续区分检索缺失和reader使用不足。
+4. **自动评分与证据审计分歧**：上述三题的九回答事后Agent严格审计完整通过0/9，原自动分数保留，`humanReviewed=false`。单阶段Fissionator命名增益有可见名称事实支持，但最终确认不可见。不据自动正确数或少量完整配对宣布能力修复；后续工作按具体任务另行开展，本节不授权恢复失败、重跑整批或扩展搜索。
+
+### 代码、证据与验证入口
+
+- [100题评测入口](../src/benchmark/memory-wide-pilot.ts)、[对应回归](../tests/unit/benchmark/memory-wide-pilot.test.ts)：固定题单、独立建库、三reader共用上下文、逐请求账本；修复提取`incomplete`误停整批，并通过显式`prepare-unrun`只接续完全未触及的历史，已结算目录不可原地恢复。
+- [Reader策略](../src/memory/reader.ts)、[固定上下文实验入口](../src/benchmark/memory-reader-pilot.ts)、[共享预算与请求封装](../src/benchmark/memory-recall-pilot.ts)。新reader清单须显式声明预算，wide清单固定null；旧召回入口默认50万保持兼容。null只取消总tokens上限，不取消输出上限、并发、身份校验、计量与故障边界。
+- [公开结果](benchmark/MEMORY_WIDE_100_REPORT.json)、[Memory专题](architecture/MEMORY.md)、[评测协议](benchmark/MEMORY_FACT_PRESERVATION.md)。证据根目录为`.cache/memory-wide-100/`，其内完整中文汇总为`summary.md`，原始最终结果为`unrun-001/report-2bd2b99a-7d24-4c3e-9cee-b184f66b71fc/report.json`。
+- 私有证据根`.cache/memory-wide-100/`：`preference-audit-003.json`、`name-gain-audit.json`、`verification.json`、`closing-verification.json`及`frozen-code/`。首批`campaign-001`与接续`unrun-001`的源码身份和消耗分别保留；全部历史失败、unknown、原评分和旧报告继续保存。
+- 最近代码验证为`gates-003`串行`typecheck → lint → test → build`通过：1525 tests、1522 pass、3个既有skip、零fail/cancelled。该证据属于上一轮冻结代码；本次仅整理文档，不将它写作本次重新跑过测试。代码、依赖、构建和实验原始记录不改动。
+
+当前检出为`main`，基线`725cc167c5a50260576bee1a51b6e11a176aacee`。Memory reader／广度实验及相关文档仍有未提交改动；保留所有tracked/untracked文件，不reset、清理或覆盖。本轮及本次整理均未提交、推送、合并、修改展示版本或创建Release。下文保留完整结算、过程快照与历史交接，接手时先以上述最终状态为准。
+
+## 100题 Memory 广度实验（2026-11-05）
+
+最终已结算并停止全部模型调用：unrun-001于北京时间23:47:08结束，exec52393退出0，owned Node PID12084已结束。固定100个不同题目均有结果，公开120/300 completed、180 failed、0 skipped；121条回答正文中1条评分失败，42题至少一组完成评分，36题三组均完成。30/30 smoke正确。原／偏好／两阶段自动正确33／32／35（每臂计划100），各完成41／39／40、失败59／61／60。新89库33成功／56失败，另原11完整库只读复用；失败为48服务、5非法JSON、2输出incomplete及1首批停止影响，不把部分库冒充完整库。
+
+共同完成配对单阶段38对+1/-0、两阶段39对+3/-0，不完整62／61对。Agent事后审计三道偏好题九回答严格完整通过0/9，未改自动评分，humanReviewed=false：家具两候选用到风格但未明确使用更换计划；东京已有Suica／TripIt、家种食材樱桃番茄／薄荷事实在库却不在正文。两阶段三题自动yes不能证明完整偏好利用。单阶段Fissionator命名增益有可见名称事实支持，但最终确认不可见；审计分别留存必要事实／引文、上下文与回答SHA，不把来源命中代替事实命中。
+
+本轮3141请求／3141 attempts，峰值并发二，无重发；input8416552／output3005766，已知11422318tokens，60 closed unknown、0 pending，不是完整账单。提取2775请求／10880502已知／48 unknown，选择54／154137／1，回答161／356365／10，评分151／31314／1。首批979请求、3341219已知及20 unknown；接续2162、8081099及40 unknown，父缺口保留且只加总一次。此前建库阶段2205808与旧unknown1另列，不能称为十一库精确独立成本。公开流程（选择＋回答）配对token比单阶段1.075779、两阶段2.336127；能力阶段不按旧1.5上限淘汰，但本轮完整性／计量及偏好利用均未通过。
+
+两批模型运行墙钟9823.074／19766.515秒，包含冷却及身份校验；已完成公开行平均时延原／偏好／两阶段约16.221／13.425／26.049秒，含选择与评分，不是纯模型时延。新33上下文编码合计约451.174秒、user/system CPU5159.622／39.004秒、最大采样RSS492.457MiB；CPU含并发工作、RSS不是峰值，旧11编码trace不重复计。scheduleSettled=true，complete/meteringComplete/adoptionEligible=false，默认继续current，未启动节省或追加能力搜索；仅开发描述，无正式区间或保留集结论。
+
+最终证据 .cache/memory-wide-100/summary.md、summary.json、coverage-supplement.json；原始unrun-001/report-2bd2b99a-7d24-4c3e-9cee-b184f66b71fc/report.json。公开无原文摘要 docs/benchmark/MEMORY_WIDE_100_REPORT.json。preference-audit-003.json绑定九回答，name-gain-audit.json另列；早期001／002审计及所有失败／快照保留。verification.json确认新身份、全部父冻结输入和两份旧reader公开报告未变；frozen-code保留当前251份源输入、完整构建与六份原生运行库。首批wide源码／测试由已记录改动反向恢复，原文件摘要及整体sourceDigest均精确匹配；首批build只保留原摘要，不声称存有原构建字节。未提交、推送、合并、改展示值或创建Release。
+
+修复后最终gates-003串行typecheck→lint→test→build全通过：1525 tests、1522 pass、3既有skip、零fail/cancelled，约1.919／2.239／372.115／2.041秒，受控文件未变。gates-001失败及首批gates-002通过保留，live期间不改源码、测试、依赖或构建；收尾只补文档／结果。收尾182文档路径、959双语项及diff检查通过；closing-verification.json核对源码／测试／依赖门禁后未变、公开分组／类别／配对逐值等于原报告，九条审计绑定原回答且未改评分。另一次只读models元数据HTTP检查不生成回答，不算模型计量请求；详情network-metadata-001.json。
+
+以下为本轮已结束的运行过程快照。
+
+首批campaign-001于北京时间15:16:09启动、17:59:52结束，38题进入调度，公开61完成、53失败、186未运行；不能写成100题已完成。统一exec会话98386已退出0，owned Node PID36808已结束；输出 .cache/memory-wide-100/run.log，原控制收据 live-control.json。prepare／preflight分别约24.383／2.844秒、退出0；预算null，live期间未改源码、测试、依赖或构建。首批sourceDigest `357bd3d35a31ed0970f23a2cd4a9ce597de12bdd02de4795668da0cba93adea2`、buildDigest `84a5b893cbc9d3c23920dd963839fcdc5b3bf391cd16ec09cd71343499b48f45`。
+
+首批停止原因build_or_encoding_failed：2ce6a0f2第44次提取output4096、status=incomplete且input3937，计量完整，但原宿主断言抛普通Error而被wide误作整批异常；另一路7e974930因此止于24/47。cc539528还有一次completed响应非法JSON（独立解析审计extraction-audit-001.json，零生成请求）。全部请求已结算，已知3341219tokens、20条closed unknown、零pending、峰值二；原报告report-3a0c06dd-a571-4bfd-b151-87cb7e8bae03保留。
+
+只修改wide入口／对应测试，提取incomplete或空输出明确标记样本失败，不提高输出上限、不重试。新增显式prepare-unrun新目录，仅接续62题完全未触及历史；父结果、完整账本、通过的smoke及旧故障／身份冻结，计量新旧分列。prototype-unrun-001已prepare/preflight/report成功，零新请求；继承分组、类别、逐题、配对、建库与用量逐值等于首批。定向8/8通过，原其他Memory源码摘要未变。
+
+修复后gates-003串行typecheck／lint／test／build全部通过，约1.919／2.239／372.115／2.041秒；1525 tests、1522 pass、3既有skip、零fail/cancelled，受控文件未变。181文档路径、959双语项及diff检查通过。正式unrun-001已prepare/preflight成功并启动live，TTY exec52393，owned Node PID12084／父7832，日志unrun-run.log、控制收据live-control-unrun.json。新sourceDigest `582d75b7f87022bfd652c163f5ff0bb47d7e8e1365a4e0ae9c24e8df138c706a`、buildDigest `7bbdfb436bd463ceccdf7044841705bf4ae49da9e47c2704ca7e13bb8f65f7f6`，运行中不改源码／测试／依赖／构建。状态命令 `python .cache/memory-wide-100/status.py .cache/memory-wide-100/unrun-001` 合并显示旧数据，不清除旧失败或unknown；不可重用原started根或修复原失败库。全部100题仍未结算。
+
+北京时间23:00仍在运行（progress-20261105T1500.json）：累计91题有结果记录，公开107完成／166失败；新89库28完成／52失败，2805次请求（2473提取），已知10172916tokens、55条closed unknown、零在途；连续六次网络故障后冷却至23:15:00，剩余九题尚未进入。Node PID12084仍存活，没有新run-state，源代码与构建保持冻结。
+
+北京时间21:34运行中快照（progress-20261105T1334.json）保留：累计71题有结果记录，公开86完成／127失败；新89库21完成／39失败，2133次请求（1850提取），已知7736901tokens、43条closed unknown、零在途，连续四次网络故障后冷却至21:41:35。不因监控工具host换代而重启实验。监控cell可能失效，重新读取状态并确认owned进程即可，实际TTY会话仍可访问。全部100个问题及投影后历史均唯一、holdout historyHash交集零，单独只读审计selection-verification-001.json，未新增生成请求。
+
+北京时间17:30:54的运行中快照：smoke30/30正确；公开计划300项中44完成、31失败，25题已有三臂结果记录（失败不等于获得回答）。新89库有6完成、8失败，另两库分别44/47与43/43 session；645次请求，已知2074295tokens，15条closed unknown、1条在途。服务故障累计15次，60至900秒冷却后继续未运行题，部分时段恢复且有新库完成，不重试失败请求。模型列表独立只读检查HTTP200，未生成模型回答；不能据此归因推理端故障。失败部分库、原始账本全部保留，不能当作完整100题测试或完整账单；后续以状态文件与最终report为准。
+
+最终gates-002四门禁全部通过：typecheck／lint／test／build约2.480／2.686／504.720／4.152秒，1523 tests、1520 pass、3既有skip、零fail/cancelled，受控文件在门禁期间未变。首轮gates-001在项目地图数量用例失败（29!==32），1518pass／1fail／3skip、未build，原日志保留。单独复查该组通过；数量上限用例与枚举时间边界分开，内部测试枚举上限30秒，产品默认5秒与独立timeoutMs=0用例不变，新增诊断信息。真实生产空库red探针（固定响应、零真实模型请求）确认完成检查点可不存在facts.json；新增只读空库加载与存储状态／内容摘要复核，空库不再误报文件故障，部分库仍拒绝。
+
+用户要求将11题扩大到100个不同题目，沿用null总预算；已明确选择网络故障后冷却继续尚未运行的题目，保留失败和unknown且不重发失败。当前既有十五项未提交改动全部保留，原摘要／diff保存在 .cache/memory-wide-100/before.json、before.patch。新增benchmark:memory-wide，不修改旧11题入口和历史结果，不提交推送或改展示值。
+
+固定100题、三reader各一次，共300公开回答项，前置10项三臂smoke共30项；不将重复回答计为新题。原11套完整事实／上下文复用，另89题新建独立事实库；仅从development+unused抽样，原holdout的120题及其historyHash簇排除，旧部分库a3045048继续单列不修复。偏好类别非保留池仅10题，其余五类各18题。种子16716、每个historyHash仅选一题；45题属于此前已研究题，新增89套事实库不等于89道盲题。
+
+prototype-001 prepare/preflight已通过，零模型请求；新增89题有4265个历史Session、约43406841正文字符，建库预计数千请求、可能耗时数小时，不因预算不限而扩大到500题。构建输入只含日期、来源、角色与正文；选题及投影先冻结，grader独立，reader不接收类型／答案／gold来源。每库构建成功才生成BGE/MMR上下文，再由三reader共用；部分库不能冒充完整库。已有共享memoryServiceAdmission保持全局请求并发二、60秒指数冷却上限900秒、受限Retry-After，独立样本服务失败／closed unknown保留后继续；鉴权、余额、身份、存储、隔离、清理或未决故障仍停止整批。定向23/23通过，最终四门禁和实测按后续实际证据记录。
+
+## reader 未运行项显式接续（2026-11-05）
+
+已结算：unrun-001 的48/48项全部completed，46 correct、2 wrong（均为原reader家具题），零新增failed/skipped。112次新请求／112 attempts，input181832／output31757，合计213589tokens；新unknown／pending零、峰值并发二，重试／提取／新编码／新smoke请求零。prepare/preflight约7.822／2.367秒，run约309.638秒，stopReason=null。原30/30 smoke和全部旧结果、187请求、两次unknown保留，原公开 MEMORY_READER_REPORT.json 摘要未变，新报告另存 MEMORY_READER_CONTINUATION_REPORT.json。
+
+合并固定99项为97 completed、2旧infra failed、0 skipped，95 correct；原reader31/33，偏好利用／两阶段各32/33，各保留一条旧故障。家具自动评分原reader1/3、两候选各3/3；双方完成配对各新增两条家具正确答案，未见内容回退。九答案绑定SHA的严格Agent证据审计（replacement/style/actionable）完整通过数为0/3、0/3、1/3：多数虽用风格，却未照顾已知更换计划，或将计划新dresser称为现有家具。两阶段三次选中目标事实仍未稳定用好计划状态；自动偏好评分较宽松，分歧保留、humanReviewed=false，不声称完整修复。
+
+reader新旧已知累计input378916／output55983，共434899tokens，另两次旧unknown；历史建库2205808与旧unknown1另列。原／单阶段／两阶段公开流程已知tokens为87749／93210／203677，含旧故障与未知，不作完整配对成本结论。scheduleSettled=true仅指无剩余skipped；complete=false、meteringComplete=false、winner=null，严格审计及计量门槛未通过，不自动采用或启动节省实测；已停止本批模型调用。
+
+gates-001在测试夹具显式response:undefined违反exactOptionalPropertyTypes时首败停止；删除该可选字段后，gates-002串行typecheck→lint→test→build全通过，约2.018／2.612／438.711／1.931秒，1517 tests、1514 pass、3既有skip、零fail/cancelled，门禁期间受控字节一致。新reader通用实现字节与父批次相同；src摘要 `7c92179cdb6aa29f1130528757f4a1f6b0f2504640ea371dbce0ff2bbfccca75`、build摘要 `c9cd2d624fcb1d7a6f2400dcb087cdc98e75ae05e15e5ff4fafc31e2f91aae56`，父身份另存。完整证据 .cache/memory-reader-continue/summary.md、summary.json、furniture-use-audit.json、unrun-001/report-6d0b38a2-7eb6-486c-b66c-8f2db66d2a2f/report.json。收尾仅补文档与公开结果，不改源码／测试／构建，不提交推送或改展示值。
+
+用户明确“现在继续跑”，在已结束父批次基础上接续48个从未发请求的skipped项；保留49 completed、2 failed、30项通过smoke和两条unknown，不重发失败或重评分，null总预算继续。原十四项未提交改动的字节摘要／diff保存在 .cache/memory-reader-continue/before.json、before.patch，全部保留。新增prepare-unrun和新旧账本／源码身份分列；只允许closed服务／unknown停止，不允许pending、失败伪装skipped或completed缺账本。定向11/11通过，含继承unknown不得由新成功洗白的回归。最终门禁和实际实测随后按证据结算；不提交、推送、改展示值或Release。
+
+## 固定上下文 reader 能力与节省实现（2026-11-05）
+
+最终状态：能力实测因网络故障未完成，家具题未运行，无 winner，未启动节省实测；按冻结协议停止本批模型调用，不重试／恢复。证据入口 .cache/memory-reader-capability/summary.md、summary.json、verification.json；原始 capability-001/report-c93bda2c-7651-4006-a571-273c4ee1b0ad/report.json 与全部失败保留。公开脱敏摘要为 docs/benchmark/MEMORY_READER_REPORT.json。
+
+新 reader 定向最终 11/11 通过，含绑定审计及完整阶段计量门槛。gates-001 在 lint 的 no-unsafe-finally 首败停止，未运行 test/build；补明持久化失败必须覆盖回答成功的局部说明后，gates-002 串行 typecheck → lint → test → build 全通过，耗时约 1.823／1.337／420.144／2.459 秒，1517 tests／1514 pass／3 既有 skip／零 fail、cancelled。门禁期间受控字节一致，收尾仅补文档／公开结果，不改变源码、测试、依赖或构建。
+
+prototype-001 零模型调用；正式 prepare／preflight 约 13.776／2.605 秒，均退出0。离线十一库 18/18 必要证据、4/4 锚点、两条杂志证据均保留，家具第23/24条且与current全文相同。sourceDigest `f7e3d5ac30c3023dee1d0a02240337faffb0e1fe6decb52de5dd1cd641c958bb`、buildDigest `b189948582fadc5220878879c6c498f4ae0833ee485fefa0259a7719d06c2b46`，起点 main `725cc167c5a50260576bee1a51b6e11a176aacee`、dirty tree。756份冻结输入均复核未变，无重新编码／提取／修复旧库。
+
+正式30/30 smoke正确；公开99计划项为49 completed且全正确、2 infrastructure failed、48 skipped。固定每组33分母，原reader／偏好利用／选择后偏好分别17/33、16/33、16/33，完成数17／16／16。杂志各组三次均正确；家具各组零完成、三项跳过，不能声称漏答已解决。两条故障是啤酒题 repetition2 的偏好组 judge 与两阶段组 evidence，同时约19秒后报 und_err_socket／transport_failure、usage unknown。没有底层HTTP状态，无法进一步归因。原report中的严格配对缺口是未完成，不是证实的内容回退；双方完成配对未见答错。
+
+UTC04:21:52记录service_error，全部在途已结算，exec4623已结束。187次请求／187 attempts，input197084／output24226，已知221310tokens，另两次未知，不是完整账单；pending零、峰值并发二、重试／提取零。evidence为27请求／已知59331／unknown1，answer为80／148324／unknown0，judge为80／13655／unknown1；reasoning不另加。smoke已知29597、公开阶段已知191713；历史建库2205808和旧unknown1单列。run约872.466秒，exit0仅表示报告落盘，complete=false、meteringComplete=false。逐项时延含身份校验与评分，不是纯模型时延。普通默认未采用候选；只作开发集描述，不报告正式区间。本轮没有提交、推送、合并、展示值或tag／Release改动。
+
+用户批准 reader 三组能力测试，最新预算为显式 null／总 tokens 不限，替换本轮五十万上限；固定十一题各组三次及十项 smoke，完整时 301 请求，之后只在获选时做节省配对。开始时 main 工作区干净，保留已有 BGE/MMR、失败与历史 unknown，不提交推送或改展示值。家具事实已在 24 条中的第 23 条，历史相同请求曾答对，本轮固定召回以检验利用与生成波动，不把干扰／位置假设记为已证明原因。
+
+新增内部 reader 策略与独立 benchmark:memory-reader，通用模块不含开发题实体／标签；证据选择只返回最多八个唯一可读 ID，完整上下文仍发送，每阶段复核权限／身份。独立冻结预算、账本、提示与计划，既有入口默认五十万不变。新增四项不同实体的偏好 smoke，定向首轮 22/22 通过；随后补并发二与一次计量回归。最终门禁、离线和 live 的实际证据见上方结算，不能用实现或受控测试代替能力成绩。
 
 ## Memory 未提交改动审阅与主分支交付（2026-11-05）
 

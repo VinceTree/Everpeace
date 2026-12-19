@@ -66,7 +66,7 @@ everpeace
 
 ## 网页工作台
 
-在项目目录运行 `everpeace web`，即可在本机浏览器打开工作台。网页支持会话侧栏、流式聊天、工具结果、操作审批、模型选择和停止任务，与终端共用已注册模型和工作区会话。刷新页面可以接回正在运行的任务和待处理审批。
+运行 `everpeace web`，在本机浏览器用「添加工作区」选择要打开的本地文件夹。工作台使用 Everpeace 标识，与终端共用已注册模型和工作区会话。刷新页面可以接回正在运行的任务和待处理审批。
 
 用 `everpeace web --no-open` 只打印访问链接，在源码目录中可运行 `pnpm dev web`。在启动工作台的终端按 Ctrl+C 结束服务。界面复用了 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness/tree/4b399c39a6d1479cd84ca591b4d7c88e24d38a96/packages/client) 采用 MIT 许可证的组件源码和样式。
 
@@ -74,13 +74,13 @@ everpeace
 
 如果已注册 OpenCode Go 的 `deepseek-v4.1-flash`，直接运行 `everpeace web` 会优先把它设为新会话默认模型。这样浏览器工作台的模型请求会经过 Everpeace 后端，再由 OpenCode Go Responses 路由发送；已有会话仍沿用各自保存的模型。显式传入 `--model` 会覆盖这个默认选择。
 
-有 MCP 服务等待启动授权时，可在网页选择「继续当前任务」，使用模型及当前可用工具。服务的启动授权仍通过终端 `/mcp` 管理。
+已启用且获信任的 MCP 服务会自动启动。其他服务等待授权期间，任务直接使用模型和当前可用工具。可在终端用 `/mcp` 管理启动授权。
 
 按下方命令准备上游资源后，`everpeace web` 会打开 DeepSeek Harness 编码工作台，使用 Everpeace 的运行时、模型和会话。准备资源后执行 `pnpm build`，会把原版资源纳入 `dist` 及基于该构建产生的安装包。可用 `--harness-client <资源目录>` 指定另一个已准备的目录。没有准备资源的源码目录或安装包会打开 Everpeace 随包工作台。功能接入进度见 [工作台说明](docs/architecture/STATE_AND_UI.md#本地网页工作台)。
 
 上游客户端的会话菜单支持重命名、置顶、归档和分支，也可以从某轮已结束的回复创建分支。右侧栏可以浏览和预览当前会话所属工作区的文件。通用设置会保存外观、字体与浏览器语言，下次启动时恢复。
 
-在原版侧栏点击「添加工作区」，用系统文件夹选择器打开其他本机目录。会话使用所属工作区的文件和权限设置。从同一个目录再次启动时，会恢复工作区列表和顺序。从侧栏移除工作区后，会话进入「未分组」，任务、文件和聊天记录都保留。
+在侧栏点击「添加工作区」打开其他本机目录。Windows 上的 Everpeace 选择器支持常用位置、路径导航、搜索和文件详情。确认文件夹后即可将其打开为工作区。会话使用所属工作区的文件和权限设置。重启会恢复你已选择的工作区及其顺序。从侧栏移除工作区后，会话进入「未分组」，任务、文件和聊天记录都保留。
 
 输入 `@` 可引用工作区文件、目录和历史会话。通过输入框的「+」菜单里的「文件」操作，可上传单个不超过 32 KiB 的 UTF-8 文本文件。已发送的文件会在会话中显示。
 
@@ -98,15 +98,15 @@ everpeace
 
 打开「会话面板」可以查看后台命令。展开任务可查看实时输出，连续点击两次停止按钮可取消该任务。只要工作台服务仍在运行，刷新浏览器后也能查看最近的任务及已保留的输出。
 
-用输入框的「访问模式」或 `/permission` 选择工作区策略允许的会话权限。可在通用设置中保存新会话的默认模式。运行中切换权限会先停止当前任务并撤销待处理审批，再应用新模式。
+用输入框的「访问模式」选择工作区策略允许的「进行询问」「仅可查看」「工作区内修改」或「完全权限」。完全权限需要在确认弹窗勾选确认，仅对当前工作台进程中的会话生效。通用设置可保存其他档位作为新会话默认值。运行中切换权限会先停止当前任务并撤销待处理审批，再应用新模式。
 
 用 `/goal <目标>` 启动持续编码任务。在目标栏可编辑、暂停、恢复或清除。可在目标后加 `--tokens <数量>` 和 `--rounds <轮次>` 设置上限，达到轮次上限后可用 `/goal edit --rounds <轮次>` 调高。工作台重启后会恢复目标状态，等用户明确继续。
 
 右侧工作区文件面板可以用文件资源管理器或检测到的其他桌面应用打开工作区。文件预览支持定位文件，也可以选择 Windows 返回的文件关联程序。Everpeace 在启动本机进程前会按已登记工作区复核目标路径。
 
-「自动化任务」面板会为工作区 Session 保存延迟、一次性和周期性提示。任务可以创建、编辑、暂停、立即运行和删除。UTF-8 文本文件继续以内联附件发送，其他文件按有界二进制引用接收并显示在 Session 中。模型收到附件名称及元数据。
+「自动化任务」面板会为工作区 Session 保存延迟、一次性和周期性提示。任务可以创建、编辑、暂停、立即运行和删除。UTF-8 文本文件继续以内联附件发送，其他文件按有界二进制引用接收并显示在 Session 中。支持文件输入的 Responses 模型会在请求边界读取二进制正文，Session JSONL 只保存引用。
 
-插件管理面板读取工作区绑定的本地 profile，展示随 Harness 前端携带的 UI 插件，并保存启停偏好。把偏好应用到浏览器模块和安装第三方插件仍待接入。
+插件管理面板读取工作区绑定的本地 profile，展示随 Harness 前端携带的 UI 插件，可启停并在刷新后应用。市场索引需要显式配置 HTTPS 地址；未配置时不访问远程市场。
 
 ```sh
 npm install --prefix .cache/deepseek-stock-client --ignore-scripts --no-audit --no-fund --save-exact @deepseek-ai/dsh-web-app@0.2.3-alpha.2 @deepseek-ai/dsh-base@0.2.3-alpha.2
@@ -145,6 +145,20 @@ MCP 进程启动前的沙箱准备失败会保留启动原因，连接可以正�
 漏洞请通过 [GitHub 私密报告](https://github.com/VinceTree/Everpeace/security/advisories/new) 提交，支持范围与协调披露见 [SECURITY.md](SECURITY.md)。依赖审计、脱敏秘密扫描、许可证策略及绑定候选的 SBOM 证据是合并和发布必需检查。
 
 ## Memory 实测与外部对照
+
+广度实验使用 `pnpm benchmark:memory-wide prepare <新目录> <preparation目录> <reader源目录> <BGE模型目录>`，然后执行preflight、run --live和report。固定100个非保留集不同问题，每reader一次，共300公开回答计划项；复用11套冻结事实库、尝试新建89套。所有阶段计量，总token预算显式不限额。用户确认的服务政策会在故障后冷却并继续未运行样本，保留失败和未知用量；不重试失败、不运行保留集或默认采用。[协议](docs/benchmark/MEMORY_FACT_PRESERVATION.md)。
+
+旧提取输出停止后，`pnpm benchmark:memory-wide prepare-unrun <新目录> <已结算wide源目录>` 可准备独立批次，只处理完全未触及的题目。通过的smoke、旧失败、unknown与源码身份原样保留，提取输出截断仍计为建库失败。提示与token上限保持固定，再按preflight/run/report执行，不能覆盖既有证据。
+
+100题调度已结算：120/300回答项完成、180失败、零跳过；42题至少一组完成评分，36题三组均完成。原／偏好／两阶段reader的自动正确数为33/100、32/100、35/100，各完成41／39／40项。这不是完整100题能力比较；已知11422318tokens，另60次用量未知。Agent事后审计仍发现偏好利用缺口，其中两题的必要事实未被召回；默认不变，未启动节省实测。[结果与局限](docs/benchmark/MEMORY_WIDE_100_REPORT.json)。
+
+用户明确要求的接续已完成48项未运行回答，新消耗213589tokens，无新增未知用量。家具偏好自动评分为原reader 1/3、两候选各3/3；严格证据审计仍发现未使用更换计划、或把计划家具当作现有的情况。合并公开分数为31/33、32/33、32/33，两条历史基础设施失败和未知请求保留，未默认采用或启动节省实测。[接续报告](docs/benchmark/MEMORY_READER_CONTINUATION_REPORT.json)。
+
+用户明确要求继续停止的reader实验时，使用 `pnpm benchmark:memory-reader prepare-unrun <新目录> <停止的reader目录>`，然后执行preflight、run --live和report。仅调度没有请求记录的skipped项，保留已完成回答、失败和未知用量，新消耗单列；不重试failed或清除历史缺口。剩余调度结算不代表计量完整或满足采用条件。
+
+首轮固定上下文能力实测**未完成**：30项smoke全部通过，公开99项中49项完成且正确、2项网络故障失败、48项跳过。杂志各组三次均正确，家具题尚未运行。已知消耗221310 input+output tokens，另两次请求用量未知。未重试，没有获选候选或节省实测；这些开发集结果不能证明偏好利用改善。[公开报告](docs/benchmark/MEMORY_READER_REPORT.json)。
+
+显式固定上下文 reader 实验使用 `pnpm benchmark:memory-reader prepare <新目录> <已结束BGE目录> --budget null`，然后执行 `preflight`、`run --live` 和 `report`。亦支持显式正整数 token 上限；缺少预算会被拒绝。使用相同冻结证据、三次重复，对比原 reader、偏好利用及证据 ID 选择后回答。合格候选可通过 `prepare-economy <新目录> <能力目录> <已审计report.json>` 进入保持质量的成本对照。普通 Memory 默认不变。详见[协议](docs/benchmark/MEMORY_FACT_PRESERVATION.md)。
 
 本轮使用固定且已审阅的 **11 道 LongMemEval-S 开发题**，通过 OpenCode Go 调用 `deepseek-v4.1-flash` 回答与评分，每组一次，**召回正文上限 8000 字符**。测量对象是不开工具的事实记忆 reader，不是完整编码 harness。运行前单列一个不完整事实库，复用其余完整库，没有重新提取。
 
@@ -242,6 +256,10 @@ pnpm build
 [离线性能对照](docs/benchmark/LOCAL_PERFORMANCE.md) 使用固定 fixture 和保留样本，比较 CLI 新进程启动、Session 恢复、历史搜索与项目扫描。CLI 帮助耗时不代表终端首 prompt，本机结果不外推模型或跨平台收益。
 
 `pnpm benchmark:memory-batch <prepare|preflight|run|resume|report> <绝对证据目录>` 提供 [Go／DeepSeek Memory 批量评测](docs/benchmark/MEMORY_BATCH.md)。真实执行需要 `--live` 和用户授权，未知用量禁止续跑；报告使用适配的 DeepSeek 评分，不代表官方 GPT-4o 基准成绩。
+
+使用 `prepare <新绝对证据目录> --fact-memory` 可在全量数据上评测当前带说话者和引文的事实管线。清单冻结管线选择，六项记忆 smoke 通过后才进入编码 pilot 和公开题。省略标志保留历史仅提取经验的协议；接续不能混合两种管线的公开结果。
+
+其他数据集使用 [Bash 记忆评测队列](docs/benchmark/MEMORY_SUITE.md)：准备固定来源的完整问答集，在当前 S 批次完成后轮流执行各数据集的批次。覆盖 Oracle/M、LoCoMo、PersonaMem 和 MemoryAgentBench，并明确评分差异；V2 仍待多模态支持。用 `bash scripts/benchmark/run-memory-suite.sh status <队列目录>` 查看进度。共享历史建库及三次回答属于独立协议，不与多次独立建库混算。
 
 离线差距分析使用 `python scripts/benchmark/analyze-memory.py --campaign <批次目录> --output <新分析目录>`（Python 3.10+、现有 Node/tsx）。快照保存在 campaign 外，不调用模型。追加 `--replay <快照目录>` 只从冻结字节复算；`--wait-for-stop` 等待当前批次结算后分析一次。[结果、对比条件与限制](docs/benchmark/MEMORY_GAP_ANALYSIS.md)。
 

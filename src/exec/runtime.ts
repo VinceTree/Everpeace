@@ -15,7 +15,7 @@ import { normalizePlanReview, type PlanRequest, type PlanReviewResult, type Subm
 import { normalizeWorkspacePath } from "../memory/learned-memory.js";
 import { loadPermissionPolicy, permissionPolicyRevision, webPermissionPolicy, type PermissionPolicy } from "../permissions/policy.js";
 import { uiText } from "../localization/messages.js";
-import { supportsResponsesImages } from "../providers/openai-compatible.js";
+import { supportsResponsesFiles, supportsResponsesImages } from "../providers/openai-compatible.js";
 import {
   createProductionAgent,
   createProductionCommandExecutor,
@@ -312,14 +312,14 @@ export interface InteractivePromptData {
 }
 
 export async function runInteractiveTask(
-  options: Pick<ExecOptions, "prompt" | "workspacePath" | "model" | "resume" | "signal" | "onEvent" | "plan" | "team"> & InteractivePromptData,
+  options: Pick<ExecOptions, "prompt" | "workspacePath" | "model" | "resume" | "signal" | "onEvent" | "plan" | "team"> & InteractivePromptData & { fullAccessConfirmed?: true },
   dependencies: ExecDependencies,
   host: InteractiveTaskHost,
 ): Promise<ExecResult> {
   return runTask(options, dependencies, host, options);
 }
 
-async function runTask(options: ExecOptions, dependencies: ExecDependencies, interactive?: InteractiveTaskHost, input?: InteractivePromptData): Promise<ExecResult> {
+async function runTask(options: ExecOptions, dependencies: ExecDependencies, interactive?: InteractiveTaskHost, input?: InteractivePromptData & { fullAccessConfirmed?: true }): Promise<ExecResult> {
   try {
     if (!options.prompt.trim() && !input?.attachments?.length) throw new ExecConfigurationError("Exec prompt must not be empty");
     if (options.resume !== undefined && !/^[A-Za-z0-9_-]+$/u.test(options.resume)) {
@@ -433,7 +433,7 @@ async function runTask(options: ExecOptions, dependencies: ExecDependencies, int
     // A CLI override selects the approval tier but keeps restrictive web,
     // shell-network, and command-rule constraints from the saved policy.
     const policy: PermissionPolicy = interactive
-      ? webPermissionPolicy(basePolicy, restored?.summary.web_permission_mode)
+      ? webPermissionPolicy(basePolicy, restored?.summary.web_permission_mode, input?.fullAccessConfirmed)
       : options.permissionMode === undefined ? basePolicy : { ...basePolicy, mode: options.permissionMode };
     if (interactive) sessionId = options.resume;
     else if (options.resume !== undefined && !options.team?.resumeTeamId) {
@@ -603,6 +603,13 @@ async function runTask(options: ExecOptions, dependencies: ExecDependencies, int
       io,
       sessionStore,
       sessionId: () => sessionId,
+      ...(supportsResponsesFiles(selected.model.base_url, selected.model.model_name) ? {
+        readInputFile: (ref: import("../agent/file-attachments.js").InputFileReference, signal?: AbortSignal) => {
+          if (!sessionId) throw new Error("File resolution requires an active Session");
+          if (!sessionStore.readInputFile) throw new Error("Binary attachment storage is unavailable");
+          return sessionStore.readInputFile(sessionId, ref, signal);
+        },
+      } : {}),
       ...(options.version ? { version: options.version } : {}),
       learnedMemoryPolicy: interactive ? restored?.memoryPolicy ?? EXEC_MEMORY_POLICY : EXEC_MEMORY_POLICY,
       requestAttemptLedger: ledger,

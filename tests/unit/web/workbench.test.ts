@@ -1,7 +1,21 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { rebrandHarnessAsset } from "../../../src/web/brand.js";
 import type { WebEvent, WebState } from "../../../src/web/protocol.js";
 import { startWebFixture } from "../../fixtures/web-workbench.js";
+
+test("the stock welcome screen uses the Everpeace mark in either plugin delivery route", () => {
+  const upstream = Buffer.from(
+    "renderSlot(`conversation.hero.brand.mark`,{size:34,className:HeroShell_module_css_default.fish},{fallback:(0,react_jsx_runtime.jsx)(HeroFish,{hovering})})" +
+    "headline??t(`hero.headline`),headline===void 0&&(0,react_jsx_runtime.jsx)(`span`,{className:HeroShell_module_css_default.previewBadge,children:t(`hero.preview`)})",
+  );
+  for (const route of ["/harness-plugins.js", "/plugins/@deepseek-ai/dsh-client-ui-conversation/client.js"]) {
+    const branded = Buffer.from(rebrandHarnessAsset(route, upstream)!).toString("utf8");
+    assert.match(branded, /src:"\/everpeace\.svg"/u);
+    assert.match(branded, /headline\?\?`Everpeace`/u);
+    assert.doesNotMatch(branded, /HeroFish|previewBadge|hero\.headline/u);
+  }
+});
 
 test("authenticated browser turns resume in place, preserve approvals on reconnect, and stop safely", { timeout: 45_000 }, async (t) => {
   const fixture = await startWebFixture();

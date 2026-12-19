@@ -66,19 +66,19 @@ Current source version: **0.6.0-rc.4** (source prerelease).
 
 ## Browser workbench
 
-Run `everpeace web` from your project directory. It opens a local browser workspace with a session sidebar, streaming chat, tool results, approval cards, model selection and a stop control. The browser shares your registered models and saved workspace sessions with the terminal. Refreshing reconnects to an active turn and its pending approval.
+Run `everpeace web` and use **Add workspace** to choose a local folder. Everpeace uses its own logo and opens the workspaces you have explicitly selected. The browser shares your registered models and saved workspace sessions with the terminal. Refreshing reconnects to an active turn and its pending approval.
 
 Use `everpeace web --no-open` to print the browser link. From a source checkout, use `pnpm dev web`. Press Ctrl+C in the launching terminal to stop the workbench. The interface uses MIT-licensed components and styles from [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness/tree/4b399c39a6d1479cd84ca591b4d7c88e24d38a96/packages/client).
 
 Pass `--model <registered-id-or-name>` to choose the default for new sessions in this launch. Existing sessions use their saved model. The model picker groups registrations by provider, including OpenCode Go. When OpenCode Go `deepseek-v4.1-flash` is registered, `everpeace web` selects it for new sessions by default, so browser requests go through the Everpeace backend and then the OpenCode Go Responses route. An explicit `--model` still selects the requested registration.
 
-If an MCP server is waiting for startup approval, the workbench lets you continue the task with the model and available tools. Use `/mcp` in the terminal to manage startup trust.
+Everpeace starts enabled, trusted MCP servers automatically. Tasks use the tools already available while other servers wait for authorization. Use `/mcp` in the terminal to manage startup trust.
 
 After preparing the upstream browser assets below, `everpeace web` opens the DeepSeek Harness coding workbench with Everpeace's runtime, models, and sessions. Run `pnpm build` after preparing the assets to include them in `dist` and in packages built from that output. Use `--harness-client <asset-directory>` to select another prepared directory. A checkout or install with no prepared assets opens the bundled Everpeace workbench. See the [workbench notes](docs/architecture/STATE_AND_UI.md#本地网页工作台) for integration coverage.
 
 In the upstream client, use the session menu to rename, pin, archive, or fork a session. You can also branch from a completed reply. The right sidebar browses and previews files from the current session's workspace. General settings save appearance, fonts, and the browser language across launches.
 
-Use **Add workspace** in the sidebar to select another local directory in the system folder picker. Each session opens its own project's files and runs under that project's policy. Everpeace remembers the workspace list and its order when you relaunch from the same directory. Removing a workspace moves its sessions to **Ungrouped** and keeps their tasks, files, and conversation history.
+Use **Add workspace** in the sidebar to select another local directory. On Windows, the Everpeace picker shows locations, a folder address, search, and file details. Confirm a folder to open it as a workspace. Each session opens its own project's files and runs under that project's policy. Everpeace remembers the folders you selected across launches. Removing a workspace moves its sessions to **Ungrouped** and keeps their tasks, files, and conversation history.
 
 Type `@` to reference a workspace file, folder, or earlier session. Use the File action in the composer’s `+` menu to upload UTF-8 text files up to 32 KiB each. Sent files remain visible in the conversation.
 
@@ -96,15 +96,15 @@ Messages sent while a session is running appear in the queue. Edit text-only mes
 
 Open the Session panel to see background shell jobs. Expand a job to read its live output and use the two-press stop control to cancel that job. Recent jobs and retained output reopen after a browser refresh while the workbench service stays running.
 
-Use the access-mode picker or `/permission` to choose a session preset within the workspace's policy. General settings saves the default for new sessions. Changing the preset during a turn stops that turn and expires its pending approvals before the new preset takes effect.
+Use the access-mode picker to choose **Ask**, **Read only**, **Workspace write**, or **Full access** when permitted by the workspace policy. Full access requires the confirmation dialog and applies to the current session in the running host. General settings saves lower-risk defaults for new sessions. Changing the preset during a turn stops that turn and expires its pending approvals before the new preset takes effect.
 
 Start a coding goal with `/goal <objective>`. You can edit, pause, resume, or clear it from the Goal bar. Add `--tokens <count>` and `--rounds <count>` after the objective to set limits. Use `/goal edit --rounds <count>` to raise the round limit before continuing. A session reopened after restarting retains the goal and waits for your instruction to resume.
 
 The workspace file panel can open the workspace in File Explorer or another detected desktop application. File previews can reveal a file or use one of the handlers reported by Windows. Everpeace validates the target against the registered workspace before starting a native process.
 
-The Automation tasks panel stores delayed, one-time, and recurring prompts for a workspace Session. Tasks can be created, edited, paused, run immediately, and removed. UTF-8 text files remain inline attachments. Other files are admitted as bounded binary references and remain visible in the Session. The model receives the attachment name and metadata.
+The Automation tasks panel stores delayed, one-time, and recurring prompts for a workspace Session. Tasks can be created, edited, paused, run immediately, and removed. UTF-8 text files remain inline attachments. Other files are admitted as bounded binary references and remain visible in the Session. Responses models with file input support read the binary body at the request boundary, while Session JSONL stores only the reference.
 
-The plugin manager reads a workspace-bound local profile, shows UI plugins shipped with the Harness client, and stores enablement preferences. Applying preferences to client modules and installing third-party bundles require further integration.
+The plugin manager reads a workspace-bound local profile, shows UI plugins shipped with the Harness client, and persists enablement for the next browser reload. Market indexes require explicit HTTPS configuration, and no remote market is contacted when none is configured.
 
 ```sh
 npm install --prefix .cache/deepseek-stock-client --ignore-scripts --no-audit --no-fund --save-exact @deepseek-ai/dsh-web-app@0.2.3-alpha.2 @deepseek-ai/dsh-base@0.2.3-alpha.2
@@ -143,6 +143,20 @@ Search uses DOM selectors by default. `/web` can explicitly select Brave LLM Con
 Report vulnerabilities privately through [GitHub Security](https://github.com/VinceTree/Everpeace/security/advisories/new). See [SECURITY.md](SECURITY.md) for supported releases and coordinated disclosure. Dependency audit, redacted secret scans, license policy and candidate-bound SBOM evidence are required before merging and publishing.
 
 ## Memory reader results and comparisons
+
+The breadth experiment uses `pnpm benchmark:memory-wide prepare <new-root> <preparation-root> <reader-source> <BGE-assets>`, then `preflight`, `run --live`, and `report`. It schedules 100 distinct non-holdout questions once per reader (300 public answer items), reuses 11 frozen fact libraries and attempts 89 new ones. All stages are metered under an explicit unlimited total token budget. The user-approved service policy cools down and continues untouched samples while retaining failed requests and unknown usage. It does not retry failures, run the holdout, or promote defaults. [Protocol](docs/benchmark/MEMORY_FACT_PRESERVATION.md).
+
+If the earlier extraction-output stop occurred, `pnpm benchmark:memory-wide prepare-unrun <new-root> <settled-wide-source>` prepares a separate batch for untouched questions only. It preserves the passed smoke, old failures, unknown usage and source identities; extraction output truncation remains a failed library. Prompts and token limits stay fixed. Use the same preflight/run/report steps; existing evidence cannot be overwritten.
+
+The 100-question schedule is settled: 120/300 answer items completed, 180 failed, none skipped; 42 questions have a scored answer and 36 have all three readers completed. Original / preference / two-stage automated correct counts are 33/100, 32/100 and 35/100, with 41 / 39 / 40 items completed respectively. This is an incomplete capability comparison, with 11,422,318 known tokens and 60 unknown-usage requests. Post hoc agent audits found remaining preference-use gaps, including two required-fact retrieval misses. Defaults stay unchanged and no economy experiment started. [Results and limitations](docs/benchmark/MEMORY_WIDE_100_REPORT.json).
+
+The explicitly requested continuation completed all 48 untouched answers with no new unknown usage, using 213,589 tokens. Furniture preference grading was 1/3 for the original reader and 3/3 for each candidate. A stricter evidence-use audit still found missing replacement plans or assumptions that planned furniture was already owned. The combined public results are 31/33, 32/33 and 32/33; two historical infrastructure failures and unknown requests remain. No default adoption or economy run followed. [Continuation report](docs/benchmark/MEMORY_READER_CONTINUATION_REPORT.json).
+
+After an explicit request to continue a stopped reader pilot, use `pnpm benchmark:memory-reader prepare-unrun <new-root> <stopped-reader-root>`, then `preflight`, `run --live`, and `report`. It schedules only untouched skipped items, retains completed answers, failures and unknown usage, and keeps new billing separate. It never retries failed requests or clears historical gaps; settling the remaining schedule does not establish complete metering or adoption eligibility.
+
+The first fixed-context capability run is **incomplete**: all 30 smoke answers passed; 49/99 public answers completed correctly, two failed on transport errors, and 48 were skipped. Each arm answered the magazine question correctly three times; the furniture question was not reached. Known usage was 221,310 input+output tokens plus two unknown requests. No retry, winning candidate, or economy run followed. These development results do not establish a preference-use improvement. [Public report](docs/benchmark/MEMORY_READER_REPORT.json).
+
+The opt-in fixed-context reader experiment uses `pnpm benchmark:memory-reader prepare <new-root> <completed-BGE-root> --budget null`, then `preflight`, `run --live`, and `report`. An explicit positive token budget is also supported; omitted budgets are rejected. It compares the original reader, preference-aware advice, and evidence-ID selection followed by advice, using identical sealed evidence and three repetitions. A qualifying winner can enter `prepare-economy <new-root> <capability-root> <reviewed-report.json>` for a quality-preserving cost comparison. Ordinary Memory remains unchanged. See the [protocol](docs/benchmark/MEMORY_FACT_PRESERVATION.md).
 
 This fixed, pre-audited **11-question LongMemEval-S development pilot** used `deepseek-v4.1-flash` through OpenCode Go for both answering and grading, one run per arm, and an **8,000-character retrieved-body limit**. It tested a no-tool fact-memory reader, not a complete coding harness. One incomplete fact store was excluded before the run; existing complete stores were reused without extraction.
 
@@ -240,6 +254,10 @@ Run these gates in order and stop on failure, then run `git diff --check`. Start
 The [offline performance protocol](docs/benchmark/LOCAL_PERFORMANCE.md) compares CLI process startup, Session recovery, history search and project scanning with fixed fixtures and saved samples. CLI help timing excludes terminal prompt readiness; local results do not imply model or cross-platform gains.
 
 `pnpm benchmark:memory-batch <prepare|preflight|run|resume|report> <absolute evidence root>` provides the [Go/DeepSeek Memory campaign](docs/benchmark/MEMORY_BATCH.md). Live execution requires `--live` and user authorization; unknown usage blocks resume. Reports use an adapted DeepSeek judge and do not represent official GPT-4o benchmark scores.
+
+Use `prepare <new absolute evidence root> --fact-memory` to evaluate the current attributed-fact pipeline across the full dataset. This freezes the pipeline in the manifest and requires six memory-specific smoke cases before the coding pilot and public questions. Omitting the flag retains the historical lessons-only protocol; public results from the two pipelines cannot be mixed in a continuation.
+
+For additional datasets, [the Bash memory suite](docs/benchmark/MEMORY_SUITE.md) prepares pinned full QA sets and runs batches in turn after the active S campaign finishes. It covers Oracle/M, LoCoMo, PersonaMem and MemoryAgentBench with explicit scoring differences; V2 remains blocked on multimodal support. Use `bash scripts/benchmark/run-memory-suite.sh status <suite-root>` to inspect progress. Shared history builds and three reader repetitions are a separate protocol from independent memory builds.
 
 For offline gap analysis, use `python scripts/benchmark/analyze-memory.py --campaign <campaign-root> --output <new-analysis-root>` (Python 3.10+, existing Node/tsx). It snapshots evidence outside the campaign and makes no model requests. Add `--replay <snapshot-root>` to recompute captured bytes or `--wait-for-stop` to analyze once the running campaign settles. [Findings, comparison conditions and limits](docs/benchmark/MEMORY_GAP_ANALYSIS.md).
 

@@ -1,7 +1,7 @@
 export const copy = {
   en: {
     newSession: "New session", sessions: "Sessions", sidebar: "Toggle sidebar",
-    workspace: "Workspace", message: "What are we working on today?",
+    workspace: "Workspace", openFolder: "Open folder", message: "What are we working on today?",
     model: "Model", unavailable: "Unavailable", register: "Run everpeace login to register a model.",
     send: "Send", stop: "Stop", stopping: "Stopping…", running: "Working…",
     allow: "Allow once", deny: "Reject", approval: "Awaiting approval", tool: "Tool call",
@@ -18,7 +18,7 @@ export const copy = {
   },
   "zh-CN": {
     newSession: "新建会话", sessions: "会话", sidebar: "切换侧栏",
-    workspace: "工作区", message: "今天想做些什么？",
+    workspace: "工作区", openFolder: "打开文件夹", message: "今天想做些什么？",
     model: "模型", unavailable: "不可用", register: "运行 everpeace login 注册模型。",
     send: "发送", stop: "停止", stopping: "正在停止…", running: "正在处理…",
     allow: "仅允许一次", deny: "拒绝", approval: "等待审批", tool: "工具调用",

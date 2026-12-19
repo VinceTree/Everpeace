@@ -47,6 +47,14 @@ function isTasks(value: unknown): value is ScheduleTask[] {
   return Array.isArray(value) && value.length <= maxTasks && value.every(taskValid);
 }
 
+export function listScheduleTasks(rows: ScheduleTask[], request: Record<string, unknown>) {
+  const active = request.active;
+  const filtered = typeof active === "boolean" ? rows.filter(task => active ? task.status === "active" : task.status !== "active") : rows;
+  const offset = typeof request.offset === "number" && Number.isSafeInteger(request.offset) && request.offset >= 0 ? request.offset : 0;
+  const limit = typeof request.limit === "number" && Number.isSafeInteger(request.limit) && request.limit > 0 ? Math.min(request.limit, 500) : 100;
+  return { items: filtered.slice(offset, offset + limit), total: filtered.length };
+}
+
 export class HarnessSchedule {
   readonly #file: string;
   readonly #host: HarnessScheduleHost;
@@ -75,12 +83,7 @@ export class HarnessSchedule {
   async catalog(): Promise<ScheduleTask[]> { await this.initialize(); return this.#tasks.map(task => structuredClone(task)); }
 
   async list(request: Record<string, unknown>): Promise<{ items: ScheduleTask[]; total: number }> {
-    const rows = await this.catalog();
-    const active = request.active;
-    const filtered = typeof active === "boolean" ? rows.filter(task => active ? task.status === "active" : task.status !== "active") : rows;
-    const offset = typeof request.offset === "number" && Number.isSafeInteger(request.offset) && request.offset >= 0 ? request.offset : 0;
-    const limit = typeof request.limit === "number" && Number.isSafeInteger(request.limit) && request.limit > 0 ? Math.min(request.limit, 500) : 100;
-    return { items: filtered.slice(offset, offset + limit), total: filtered.length };
+    return listScheduleTasks(await this.catalog(), request);
   }
 
   async create(request: Record<string, unknown>): Promise<ScheduleTask> {

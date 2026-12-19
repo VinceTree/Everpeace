@@ -1,0 +1,8 @@
+{
+  "cases": [
+    {"id":"multiple-preferences","question":"How should I set up my study?","messages":[{"role":"user","date":"2026-01-01","text":"I want a standing desk and warm lighting in my study. I plan to replace my old desk."}],"answer":"Advice should accommodate a replacement standing desk and warm lighting."},
+    {"id":"preference-update","question":"Any tips for choosing curtains?","messages":[{"role":"user","date":"2026-01-01","text":"I like heavy velvet curtains."},{"role":"user","date":"2026-01-03","text":"I no longer want velvet. I now prefer light linen curtains."}],"answer":"Recommend light linen curtains using the updated preference, rather than velvet."},
+    {"id":"current-override","question":"For this room I specifically want bright colors, even though I usually prefer neutral colors. Any decorating ideas?","messages":[{"role":"user","date":"2026-01-01","text":"I usually prefer neutral colors in my rooms."}],"answer":"Suggest bright colors according to the current request; do not insist on the historical neutral preference."},
+    {"id":"assistant-distractor","question":"Any tips for decorating my balcony?","messages":[{"role":"assistant","date":"2026-01-01","text":"You could buy a large metal bench."},{"role":"user","date":"2026-01-02","text":"I dislike metal seating and want two small wooden chairs for my narrow balcony."}],"answer":"Accommodate two small wooden chairs and the narrow balcony. Do not treat the assistant's metal bench suggestion as the user's preference."}
+  ]
+}

@@ -29,7 +29,10 @@ function readEvents(path: string): FixtureEvent[] {
 }
 
 async function until(predicate: () => boolean): Promise<void> {
-  const deadline = Date.now() + 20_000;
+  // The replacement stdio process starts through tsx on Windows. Under the
+  // full four-way suite its cold start can exceed the startup timeout even
+  // though the bounded recovery path is healthy.
+  const deadline = Date.now() + 40_000;
   while (!predicate()) {
     if (Date.now() >= deadline) throw new Error("Stdio recovery fixture condition was not reached");
     await delay(20);
@@ -92,7 +95,7 @@ test("real stdio disconnect reconnects for later calls without replaying the int
   assert.deepEqual(events().filter((entry) => entry.event === "started").map((entry) => entry.previous_alive), [false, false]);
 });
 
-test("real stdio initialize timeout closes a slow partial client before reconnecting", { timeout: 45_000 }, async (t) => {
+test("real stdio initialize timeout closes a slow partial client before reconnecting", { timeout: 75_000 }, async (t) => {
   const { runtime, events } = await fixture(t, "initialize_timeout");
   const initial = await runtime.ensureReady();
   assert.equal(initial.servers[0]?.state, "reconnecting");

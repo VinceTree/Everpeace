@@ -15,7 +15,8 @@ export interface MemoryBenchmarkAdapter {
 }
 
 /** Same attributed-fact extraction/store used by production, with isolated source IDs. */
-export function createFactMemoryAdapter(directory: string, model: string, client: ResponsesClientLike, namespace: string): MemoryBenchmarkAdapter {
+export function createFactMemoryAdapter(directory: string, model: string, client: ResponsesClientLike, namespace: string,
+  clientForSession?: (index: number) => ResponsesClientLike): MemoryBenchmarkAdapter {
   const store = new LearnedMemoryStore({ directory: path.join(directory, "store") });
   const workspace = path.join(directory, "workspace");
   let next = 0, windows = 0, rejectedFacts = 0;
@@ -26,7 +27,7 @@ export function createFactMemoryAdapter(directory: string, model: string, client
       for (; next < history.length; next++) {
         const session = history[next]!, turn = historyTurn(session, workspace, `${namespace}:${next}`);
         turn.messages = session.messages.map((m, i) => ({ role: m.role, text: m.content, messageTime: session.date, sourceId: `${session.id}:${i}` }));
-        const bundle = await extractMemoryBundle({ turn, client, model, captureLessons: false, signal });
+        const bundle = await extractMemoryBundle({ turn, client: clientForSession?.(next) ?? client, model, captureLessons: false, signal });
         await store.appendFacts(workspace, bundle.facts, { epochs: await store.captureEpochs(workspace), beforeCommit: () => signal.throwIfAborted() });
         windows += bundle.windows; rejectedFacts += bundle.rejectedFacts ?? 0;
         await writeJson(path.join(directory, "fact-build.json"), { next: next + 1, windows, rejectedFacts });
