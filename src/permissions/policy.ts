@@ -98,7 +98,8 @@ export function webPermissionMode(host: PermissionMode, requested: WebPermission
   return restrictiveMode(host === "full-access" ? "workspace-write" : host, requested);
 }
 
-export function webPermissionPolicy(host: PermissionPolicy, requested?: WebPermissionMode): PermissionPolicy {
+export function webPermissionPolicy(host: PermissionPolicy, requested?: WebPermissionMode, fullAccessConfirmed = false): PermissionPolicy {
+  if (fullAccessConfirmed && host.mode === "full-access" && host.shellNetwork !== "deny") return host;
   return {
     ...host,
     mode: webPermissionMode(host.mode, requested),
@@ -108,10 +109,15 @@ export function webPermissionPolicy(host: PermissionPolicy, requested?: WebPermi
 
 export async function loadPermissionPolicy(
   workspacePath: string,
-  options: { userPath?: string; projectPath?: string } = {},
+  options: { userPath?: string; projectPath?: string; confirmedFullAccess?: true } = {},
 ): Promise<PermissionPolicy> {
   const paths = [options.userPath ?? defaultPermissionPath(), options.projectPath ?? projectPermissionPath(workspacePath)];
-  let result = defaultPermissions();
+  const userPolicy = (policy: PermissionPolicy): PermissionPolicy => {
+    if (!options.confirmedFullAccess || (policy.mode !== "workspace-write" && policy.mode !== "full-access")) return policy;
+    const { shellNetwork: _network, ...remaining } = policy;
+    return { ...remaining, mode: "full-access" };
+  };
+  let result = userPolicy(defaultPermissions());
   for (const [index, filePath] of paths.entries()) {
     try {
       const parsed = JSON.parse(await fs.readFile(filePath, "utf8")) as unknown;
@@ -120,7 +126,7 @@ export async function loadPermissionPolicy(
       if (![1, POLICY_VERSION].includes(record.version ?? 0) || !isPolicy(record.policy)) continue;
       const next = normalizePolicy(record.policy, index === 0);
       if (index === 0) {
-        result = next;
+        result = userPolicy(next);
         if (record.version === 1 && next.commandRules?.some(rule => rule.action === 'allow')) result.legacyAllowPending = true;
       } else {
         // Project files are untrusted input: they may restrict a user policy,

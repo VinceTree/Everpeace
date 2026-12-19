@@ -75,6 +75,7 @@ function Workbench() {
 
   const sessionId = state?.sessionId;
   const turn = state?.turn;
+  useEffect(() => { setDraft(""); }, [state?.workspace]);
   useLayoutEffect(() => {
     shouldFollow.current = true;
   }, [sessionId]);
@@ -134,7 +135,7 @@ function Workbench() {
       <button type="button" className="drawer-mask" aria-label={text.sidebar} onClick={() => setShowSidebar(false)} />
       <aside className={`${sidebar.root} workbench-sidebar`}>
         <div className={`${sidebar.logoRow} sidebar-heading`}>
-          <strong className="wordmark">Everpeace</strong>
+          <strong className="wordmark"><img src="/everpeace.svg" width={24} height={24} alt="" />Everpeace</strong>
           <Button size="sm" aria-label={text.sidebar} title={text.sidebar} onClick={() => setShowSidebar(false)}><Icon name="panel-left-outline" /></Button>
         </div>
         <div className={sidebar.newSessionRow}>
@@ -173,10 +174,13 @@ function Workbench() {
         {!showSidebar && <Button size="sm" aria-label={text.sidebar} title={text.sidebar} onClick={() => setShowSidebar(true)}><Icon name="panel-left-outline" /></Button>}
         <span className="header-title">{current?.title}</span>
         {folder && <span className="workspace-label" title={state?.workspace}><Icon name="folder-open-outline" />{folder}</span>}
+        {folder && state?.canOpenFolder && <Button size="sm" disabled={navigatingDisabled} onClick={() => void perform("open-folder", {})}>{text.openFolder}</Button>}
       </header>
       {isEmpty ? <div className="hero-workbench">
         <div className={hero.stack}><h1 className={hero.headline}>Everpeace</h1></div>
-        {composer(true)}
+        {state?.canOpenFolder && !state.workspace
+          ? <Button disabled={navigatingDisabled} icon={<Icon name="folder-open-outline" />} onClick={() => void perform("open-folder", {})}>{text.openFolder}</Button>
+          : composer(true)}
         {status()}
       </div> : <>
         <div ref={transcript} className="transcript" role="log" aria-live="off" onScroll={event => {

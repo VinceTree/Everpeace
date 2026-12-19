@@ -17,6 +17,7 @@ export interface WebSession {
   modelId: string;
   blank: boolean;
   permissionMode?: WebPermissionMode;
+  fullAccess?: true;
   goal?: SessionGoal;
   goalRevision?: number;
   team?: SessionTeamReference;
@@ -56,6 +57,7 @@ export interface WebTurn {
 }
 
 export interface WebState {
+  canOpenFolder?: boolean;
   workspace: string;
   language: "en" | "zh-CN";
   sessions: WebSession[];

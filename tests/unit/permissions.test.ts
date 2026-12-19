@@ -56,8 +56,17 @@ test("project policy can independently disable model shell networking", async ()
     const userPath = path.join(root, "user.json");
     const projectPath = path.join(root, "project.json");
     await savePermissionPolicy({ mode: "workspace-write", web: true }, root, { userPath, scope: "user" });
+    assert.deepEqual(await loadPermissionPolicy(root, { userPath, projectPath, confirmedFullAccess: true }), {
+      mode: "full-access",
+      web: true,
+    });
     await savePermissionPolicy({ mode: "workspace-write", web: true, shellNetwork: "deny" }, root, { projectPath, scope: "project" });
     assert.deepEqual(await loadPermissionPolicy(root, { userPath, projectPath }), {
+      mode: "workspace-write",
+      web: true,
+      shellNetwork: "deny",
+    });
+    assert.deepEqual(await loadPermissionPolicy(root, { userPath, projectPath, confirmedFullAccess: true }), {
       mode: "workspace-write",
       web: true,
       shellNetwork: "deny",

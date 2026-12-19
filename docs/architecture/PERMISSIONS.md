@@ -49,9 +49,9 @@ File tools reject lexical traversal, traversed reparse points, multiple hard lin
 
 ## Browser Workbench Permissions
 
-The upstream session access picker uses the host's available subset of read-only, ask, and workspace-write. The browser caps the effective host policy at workspace-write, with model-shell networking disabled when the host is set to full access. It preserves the host's command rules, web switch and other restrictions. The browser's General settings stores its own new-session default.
+The upstream session access picker offers read-only, ask, and workspace-write within the host policy. It offers Full access when the workspace permits it. The acknowledgement dialog precedes a short-lived, single-use receipt bound to the browser connection, Session, and host policy revision. The host activates the native full-access profile for that Session and rechecks the policy at task and tool boundaries. Project limits and command rules still apply. General settings supports read-only, ask, and workspace-write as new-session defaults.
 
-Session storage records the selected preset. A fork receives the selection at its source boundary. At task admission the runtime intersects the saved selection with the current host policy. Changing a preset during an active turn cancels that turn, expires approvals, waits for cleanup and then writes the selection under the Session activity lock. Interactive approvals, tool dispatch and command execution recheck the host policy revision. A revision change stops the turn and preserves its existing verification state.
+Session storage records the three ordinary presets. A fork receives the saved selection at its source boundary. Full access is process-local and is granted to the confirmed Session only. At task admission the runtime intersects the saved selection with the current host policy. Changing a preset during an active turn cancels that turn, expires approvals, waits for cleanup, and applies the selection under the Session activity lock. Interactive approvals, tool dispatch and command execution recheck the host policy revision. A revision change stops the turn and preserves its existing verification state.
 
 ## Security Limits and Future Work
 

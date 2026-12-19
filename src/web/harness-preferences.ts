@@ -144,7 +144,7 @@ export class HarnessPreferences {
   readonly sidebar: UserSettingsStore<WorkspaceSidebar>;
 
   constructor(workspace: string, readonly directory?: string) {
-    const identity = createHash("sha256").update(normalizeWorkspacePath(workspace)).digest("hex");
+    const identity = createHash("sha256").update(workspace ? normalizeWorkspacePath(workspace) : "").digest("hex");
     const file = (name: string) => directory ? join(directory, name) : undefined;
     this.#settings = new UserSettingsStore("browser-settings.json", isBrowserSettings,
       () => ({ version: 1, sections: {} }), file("browser-settings.json"));

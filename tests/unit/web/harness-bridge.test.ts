@@ -30,7 +30,7 @@ function harnessClient(address: string, signal?: AbortSignal) {
     async function subscribe(endpoint: string, args: unknown = {}) {
       const streamId = randomUUID();
       const response = await post({ operation: "subscribe", endpoint, connectionId, streamId, payload: { args } });
-      assert.equal(response.status, 200, `could not subscribe to ${endpoint}`);
+      if (response.status !== 200) assert.fail(`could not subscribe to ${endpoint} (${response.status}): ${await response.text()}`);
       return streamId;
     }
     async function until(matches: (item: Record<string, unknown>) => boolean, streamId: string) {
@@ -323,6 +323,67 @@ test("the stock directory picker adopts a workspace and keeps session and file r
   assert.equal((await reopened.call("workspace/create", { path: picked }, reader.connectionId)).ok, false);
 });
 
+test("a detached workbench opens only folders explicitly picked in that browser", { timeout: 20_000 }, async t => {
+  let picked: string | null = null;
+  const fixture = await startWebFixture(harnessAssets, false, undefined, false, false, false, async () => picked);
+  const server = await fixture.createServer(undefined, "");
+  const controller = new AbortController();
+  t.after(async () => { controller.abort(); await server.close(); await fixture.close(); });
+  const { call, connect } = harnessClient(server.url, controller.signal);
+  const owner = await connect();
+  const outside = await connect();
+  const workspace = await owner.subscribe("workspace/follow");
+  assert.deepEqual((await owner.until(item => item.type === "baseline", workspace)).value, { items: [], archivedSessionIds: [], pinnedSessionIds: [] });
+  assert.deepEqual((await call("session/list")).value.items, []);
+  assert.equal((await call("session/create", { cwd: fixture.workspace })).ok, false);
+  assert.equal((await call("session/projections", { sessionId: fixture.terminal.id })).ok, false);
+  assert.equal((await call("directoryPicker/pick", {}, owner.connectionId)).value, null);
+  picked = fixture.workspace;
+  assert.equal((await call("directoryPicker/pick", {}, owner.connectionId)).value, picked);
+  assert.equal((await call("workspace/create", { path: picked }, outside.connectionId)).ok, false);
+  const opened = await call("workspace/create", { path: picked }, owner.connectionId);
+  assert.deepEqual(opened.value.workspace.sessionIds, [fixture.terminal.id]);
+  assert.equal((await call("session/create", { workspaceId: opened.value.workspace.workspaceId })).ok, true);
+  const restarted = await fixture.createServer(undefined, "");
+  t.after(() => restarted.close());
+  assert.equal((await harnessClient(restarted.url).call("session/list")).value.items.length, 2);
+});
+
+test("full access is explicitly confirmed, connection scoped, and held only by the current web host", { timeout: 20_000 }, async t => {
+  const fixture = await startWebFixture(harnessAssets);
+  const controller = new AbortController();
+  t.after(async () => { controller.abort(); await fixture.close(); });
+  const { call, post, connect } = harnessClient(fixture.url, controller.signal);
+  const owner = await connect();
+  const other = await connect();
+  const sessionId = fixture.terminal.id;
+  const args = { sessionId, preset: "danger-full-access" };
+  const confirm = async (confirmation: string, connectionId: string) =>
+    (await post({ operation: "call", endpoint: "permissionPresets/set", connectionId, payload: { args, confirmation } })).json();
+  assert.equal((await call("permissionPresets/set", args, owner.connectionId)).error.code, "permission/preset-unavailable");
+  fixture.setHostPermission("full-access");
+  const catalog = (await call("permissionPresets/catalog")).value;
+  assert.ok(catalog.options.some((option: { value: string }) => option.value === args.preset));
+  assert.ok(!catalog.defaultOptions.some((option: { value: string }) => option.value === args.preset));
+  const challenge = await call("permissionPresets/set", args, owner.connectionId);
+  assert.equal(challenge.error.code, "permission/confirm-full-access");
+  const confirmation = challenge.error.details.confirmation;
+  assert.equal((await confirm(confirmation, other.connectionId)).ok, false);
+  assert.equal((await confirm(confirmation, owner.connectionId)).value.currentValue, args.preset);
+  assert.equal((await confirm(confirmation, owner.connectionId)).ok, false);
+  const feed = await owner.subscribe("session/follow", { address: { kind: "session", sessionId } });
+  await owner.until(item => item.type === "snapshot", feed);
+  assert.equal((await call("session/prompt", { sessionId, requestId: randomUUID(), content: [{ type: "text", text: "Run the offline tool" }] })).ok, true);
+  await owner.until(isTurnEnd, feed);
+  assert.deepEqual(fixture.commandProfiles, [":danger-full-access"]);
+  assert.equal((await fixture.store.load(sessionId)).summary.web_permission_mode, undefined);
+  assert.equal((await call("permissionPresets/set", { sessionId, preset: "ask" })).value.currentValue, "ask");
+  const restarted = await fixture.createServer();
+  t.after(() => restarted.close());
+  const projections = await harnessClient(restarted.url).call("session/projections", { sessionId });
+  assert.equal(projections.value.values.permissions.currentValue, "ask");
+});
+
 test("parallel stock sessions keep their approvals, queues, transcripts and cancellation independent", { timeout: 35_000 }, async t => {
   const fixture = await startWebFixture(harnessAssets, true, 3_000);
   t.after(() => fixture.close());
@@ -565,35 +626,25 @@ test("the launch model stays the default after another session uses a different 
   } finally { await server.close(); }
 });
 
-test("a browser task can continue past untrusted MCP startup without starting the server", { timeout: 25_000 }, async t => {
+test("an untrusted optional MCP service stays stopped while browser prompts run without interaction", { timeout: 25_000 }, async t => {
   const fixture = await startWebFixture(harnessAssets, false, undefined, true);
   t.after(() => fixture.close());
   const controller = new AbortController();
   t.after(() => controller.abort());
+  const eventsSeen: string[] = [];
   const { call, connect } = harnessClient(fixture.url, controller.signal);
-  const { subscribe, until } = await connect();
+  const { subscribe, until } = await connect(item => { if (typeof item.event === "string") eventsSeen.push(item.event); });
   const events = await subscribe("$events");
-  const { clientId } = await until(item => item.type === "ready", events);
+  await until(item => item.type === "ready", events);
   const sessionId = fixture.terminal.id;
   const feed = await subscribe("session/follow", { request: { address: { kind: "session", sessionId } } });
   await until(item => item.type === "snapshot", feed);
-  for (const proceed of [false, true]) {
-    const prompt = await call("session/prompt", { sessionId, requestId: randomUUID(), content: [{ type: "text", text: "Use the configured model" }] });
-    assert.equal(prompt.ok, true);
-    const question = await until(item => item.type === "waterfall" && item.event === "user-questions/request", events);
-    const request = question.request as { questions: Array<{ id: string; options: Array<{ label: string }> }> };
-    const { id, options } = request.questions[0]!;
-    assert.equal(id, "mcp_startup");
-    assert.equal(fixture.requests(), 0);
-    const answer = await call("$events/result", { clientId, eventId: question.eventId, outcome: {
-      kind: "result", value: { answers: [{ id, selected: [options[proceed ? 0 : 1]!.label] }] },
-    } });
-    assert.equal(answer.ok, true);
-    const end = await until(isTurnEnd, feed);
-    assert.equal((reason(end) as { kind: string }).kind, proceed ? "completed" : "error");
-    assert.equal(fixture.requests(), proceed ? 1 : 0);
-    assert.equal(fixture.mcpStarts(), 0);
-  }
+  const prompt = await call("session/prompt", { sessionId, requestId: randomUUID(), content: [{ type: "text", text: "Use the configured model" }] });
+  assert.equal(prompt.ok, true);
+  assert.deepEqual(reason(await until(isTurnEnd, feed)), { kind: "completed" });
+  assert.ok(!eventsSeen.includes("user-questions/request"));
+  assert.equal(fixture.requests(), 1);
+  assert.equal(fixture.mcpStarts(), 0);
   const stored = await fixture.store.load(sessionId);
   assert.ok(stored.timeline.some(entry => entry.kind === "assistant" && entry.text.includes("Offline reply")));
   assert.ok(fixture.modelToolLists[0]!.every(name => !name.startsWith("mcp__")));

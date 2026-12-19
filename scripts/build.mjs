@@ -22,6 +22,10 @@ const hasWorkbench = await access(browserSource).then(() => true, (error) => {
   if (error.code === "ENOENT") return false;
   throw error;
 });
+if (hasWorkbench) {
+  const { register } = await import("tsx/esm/api");
+  register();
+}
 const browser = hasWorkbench ? await import(pathToFileURL(browserSource).href) : undefined;
 const assets = await browser?.loadBrowserAssets();
 const harnessTransport = await browser?.loadHarnessTransport();

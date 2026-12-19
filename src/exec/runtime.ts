@@ -312,14 +312,14 @@ export interface InteractivePromptData {
 }
 
 export async function runInteractiveTask(
-  options: Pick<ExecOptions, "prompt" | "workspacePath" | "model" | "resume" | "signal" | "onEvent" | "plan" | "team"> & InteractivePromptData,
+  options: Pick<ExecOptions, "prompt" | "workspacePath" | "model" | "resume" | "signal" | "onEvent" | "plan" | "team"> & InteractivePromptData & { fullAccessConfirmed?: true },
   dependencies: ExecDependencies,
   host: InteractiveTaskHost,
 ): Promise<ExecResult> {
   return runTask(options, dependencies, host, options);
 }
 
-async function runTask(options: ExecOptions, dependencies: ExecDependencies, interactive?: InteractiveTaskHost, input?: InteractivePromptData): Promise<ExecResult> {
+async function runTask(options: ExecOptions, dependencies: ExecDependencies, interactive?: InteractiveTaskHost, input?: InteractivePromptData & { fullAccessConfirmed?: true }): Promise<ExecResult> {
   try {
     if (!options.prompt.trim() && !input?.attachments?.length) throw new ExecConfigurationError("Exec prompt must not be empty");
     if (options.resume !== undefined && !/^[A-Za-z0-9_-]+$/u.test(options.resume)) {
@@ -433,7 +433,7 @@ async function runTask(options: ExecOptions, dependencies: ExecDependencies, int
     // A CLI override selects the approval tier but keeps restrictive web,
     // shell-network, and command-rule constraints from the saved policy.
     const policy: PermissionPolicy = interactive
-      ? webPermissionPolicy(basePolicy, restored?.summary.web_permission_mode)
+      ? webPermissionPolicy(basePolicy, restored?.summary.web_permission_mode, input?.fullAccessConfirmed)
       : options.permissionMode === undefined ? basePolicy : { ...basePolicy, mode: options.permissionMode };
     if (interactive) sessionId = options.resume;
     else if (options.resume !== undefined && !options.team?.resumeTeamId) {

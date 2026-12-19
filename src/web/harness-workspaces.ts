@@ -10,6 +10,7 @@ import { inputRecord, requestArguments, stringValue, HarnessBridge } from "./har
 import { pickNativeWorkspace, type DirectoryPicker } from "./harness-directory-picker.js";
 import { verifyDesktopPath, type HarnessDesktop } from "./harness-desktop.js";
 import { HarnessPreferences, plainRecord } from "./harness-preferences.js";
+import { listScheduleTasks } from "./harness-schedule.js";
 import { WebRequestError, type WebWorkbench } from "./workbench.js";
 
 interface FolderIdentity {
@@ -92,7 +93,7 @@ export class HarnessWorkspaces {
   #picking = false;
   #working = true;
   #order: string[] = [];
-  #launchFolder!: WorkspaceFolder;
+  #launchFolder: WorkspaceFolder | undefined;
   #root!: HarnessBridge;
 
   constructor(
@@ -101,21 +102,23 @@ export class HarnessWorkspaces {
     private readonly pickDirectory: DirectoryPicker = pickNativeWorkspace,
     private readonly desktop?: HarnessDesktop,
   ) {
-    const name = `browser-workspaces-${workspaceDigest(launch.workspace)}.json`;
-    this.#registry = new UserSettingsStore(name, isRegistry, () => ({ version: 1, folders: [this.#launchFolder] }),
+    const name = launch.workspace ? `browser-workspaces-${workspaceDigest(launch.workspace)}.json` : "browser-workspaces.json";
+    this.#registry = new UserSettingsStore(name, isRegistry, () => ({ version: 1, folders: this.#launchFolder ? [this.#launchFolder] : [] }),
       preferences.directory === undefined ? undefined : join(preferences.directory, name));
   }
 
   async initialize(): Promise<void> {
-    this.#launchFolder = { ...await inspectFolder(this.launch.workspace), addedAt: new Date().toISOString(), id: "everpeace-local", listed: true };
+    if (this.launch.workspace) {
+      this.#launchFolder = { ...await inspectFolder(this.launch.workspace), addedAt: new Date().toISOString(), id: "everpeace-local", listed: true };
+    }
     const registry = await this.#registry.read();
-    const rootKey = workspaceKey(this.launch.workspace);
+    const rootKey = this.#launchFolder ? workspaceKey(this.#launchFolder.path) : undefined;
     const savedRoot = registry.folders.find(folder => workspaceKey(folder.path) === rootKey);
-    if (savedRoot?.identity === this.#launchFolder.identity) this.#launchFolder = savedRoot;
+    if (savedRoot && savedRoot.identity === this.#launchFolder?.identity) this.#launchFolder = savedRoot;
     this.#root = await this.#bridge(this.launch, this.#launchFolder);
     for (const folder of registry.folders) {
       const key = workspaceKey(folder.path);
-      if (key === rootKey) {
+      if (key === rootKey && this.#launchFolder) {
         this.#scopes.set(key, await this.#binding(this.#launchFolder));
         continue;
       }
@@ -125,16 +128,17 @@ export class HarnessWorkspaces {
     this.#applyOrder(registry);
   }
 
-  async #bridge(workbench: WebWorkbench, folder: WorkspaceFolder): Promise<HarnessBridge> {
+  async #bridge(workbench: WebWorkbench, folder?: WorkspaceFolder): Promise<HarnessBridge> {
     const isRoot = workbench === this.launch;
-    const preferences = isRoot ? this.preferences : new HarnessPreferences(folder.path, this.preferences.directory);
-    const bridge = new HarnessBridge(workbench, preferences, folder.id, folder.addedAt, this.#projection, () => this.#settingsCap());
-    await bridge.initialize();
+    const preferences = isRoot ? this.preferences : new HarnessPreferences(workbench.workspace, this.preferences.directory);
+    const bridge = new HarnessBridge(workbench, preferences, folder?.id ?? "", folder?.addedAt ?? "", this.#projection,
+      () => this.#settingsCap(), () => this.#allowsFullAccess());
+    if (folder) await bridge.initialize();
     return bridge;
   }
 
   async #binding(folder: WorkspaceFolder): Promise<WorkspaceBinding> {
-    if (workspaceKey(folder.path) === workspaceKey(this.launch.workspace)) {
+    if (this.#launchFolder && workspaceKey(folder.path) === workspaceKey(this.#launchFolder.path)) {
       return { folder, bridge: this.#root };
     }
     const workbench = this.launch.forWorkspace(folder.path, () => this.#verifyFolder(folder));
@@ -149,10 +153,17 @@ export class HarnessWorkspaces {
 
   async #settingsCap(): Promise<WebPermissionMode> {
     const scopes = [...this.#scopes.values()];
-    const caps = scopes.length ? await Promise.all(scopes.map(async scope =>
+    const caps = await Promise.all(scopes.map(async scope =>
       await this.#stillSameFolder(scope.folder) ? scope.bridge.workbench.refreshPermissionCap() : "read-only",
-    )) : [await this.launch.refreshPermissionCap()];
+    ));
     return caps.includes("workspace-write") ? "workspace-write" : caps.includes("ask") ? "ask" : "read-only";
+  }
+
+  async #allowsFullAccess(): Promise<boolean> {
+    const available = await Promise.all(this.#listed().map(async scope =>
+      await this.#stillSameFolder(scope.folder) && !!await scope.bridge.workbench.fullAccessPolicy(),
+    ));
+    return available.includes(true);
   }
 
   async #stillSameFolder(folder: FolderIdentity): Promise<boolean> {
@@ -174,6 +185,17 @@ export class HarnessWorkspaces {
 
   #listed(): WorkspaceBinding[] {
     return this.#order.flatMap(key => this.#scopes.get(key) ?? []);
+  }
+
+  firstWorkspace(): WebWorkbench | undefined {
+    return this.#listed()[0]?.bridge.workbench;
+  }
+
+  async openWorkspace(signal: AbortSignal): Promise<WebWorkbench | undefined> {
+    const path = await this.#pick(signal, signal);
+    if (!path) return undefined;
+    await this.#create(path, signal, signal);
+    return this.#scopes.get(workspaceKey(path))?.bridge.workbench;
   }
 
   #broadcast(): void {
@@ -208,7 +230,8 @@ export class HarnessWorkspaces {
     this.#picking = true;
     this.#receipts.delete(connection);
     try {
-      const selected = await this.pickDirectory(uiText("web.workspace.pickTitle", {}, this.launch.snapshot().language), lifetime);
+      const { language } = this.launch.snapshot();
+      const selected = await this.pickDirectory(uiText("web.workspace.pickTitle", {}, language), lifetime, language);
       lifetime.throwIfAborted();
       if (selected === null) return null;
       const folder = await inspectFolder(selected);
@@ -225,14 +248,17 @@ export class HarnessWorkspaces {
     return this.#serialize(async () => {
       const key = workspaceKey(path);
       const existing = this.#scopes.get(key);
-      if (existing?.folder.listed) return { workspace: existing.bridge.workspaceState().workspace, created: false };
-      const isLaunch = key === workspaceKey(this.launch.workspace);
-      const receipt = !isLaunch && connection && !connection.aborted ? this.#receipts.get(connection) : undefined;
-      if (!isLaunch &&
+      if (existing?.folder.listed) {
+        await this.#verifyFolder(existing.folder);
+        return { workspace: existing.bridge.workspaceState().workspace, created: false };
+      }
+      const launch = this.#launchFolder && workspaceKey(this.#launchFolder.path) === key ? this.#launchFolder : undefined;
+      const receipt = !launch && connection && !connection.aborted ? this.#receipts.get(connection) : undefined;
+      if (!launch &&
           (!receipt || receipt.expiresAt < Date.now() || workspaceKey(receipt.folder.path) !== key)) {
         throw this.#error(403, "workspace/invalid-path", "selectFirst");
       }
-      const selected = isLaunch ? this.#launchFolder : receipt!.folder;
+      const selected = launch ?? receipt!.folder;
       if (existing && selected.identity !== existing.folder.identity || !await this.#stillSameFolder(selected)) {
         throw this.#error(409, "workspace/invalid-path", "invalidPath");
       }
@@ -400,6 +426,32 @@ export class HarnessWorkspaces {
     if (endpoint === "settings/mutate") return this.#root.call(endpoint, payload, signal, connection);
     const args = this.#scopeArgs(endpoint, payload);
     switch (endpoint) {
+      case "schedule/catalog":
+      case "schedule/list": {
+        const rows = (await Promise.all([...this.#scopes.values()].map(scope => scope.bridge.scheduledTasks()))).flat();
+        return endpoint === "schedule/catalog" ? rows : listScheduleTasks(rows, args);
+      }
+      case "schedule/create": {
+        const id = plainRecord(args.target) && args.target.kind === "session" ? args.target.sessionId : args.sessionId;
+        const scope = this.#bySession(id);
+        await this.#verifyFolder(scope.folder);
+        return scope.bridge.call(endpoint, payload, signal, connection);
+      }
+      case "schedule/view":
+      case "schedule/edit":
+      case "schedule/run": {
+        const id = stringValue(args, "id");
+        for (const scope of this.#scopes.values()) {
+          if (!(await scope.bridge.scheduledTasks()).some(task => task.id === id)) continue;
+          await this.#verifyFolder(scope.folder);
+          return scope.bridge.call(endpoint, payload, signal, connection);
+        }
+        throw new WebRequestError(404, "Automation task is unavailable", "schedule/input-invalid");
+      }
+      case "schedule/deleteInactive": {
+        const removed = await Promise.all([...this.#scopes.values()].map(scope => scope.bridge.deleteInactiveScheduledTasks()));
+        return { deleted: removed.reduce((sum, item) => sum + item.deleted, 0) };
+      }
       case "session/canOpenWorkspacePath": return this.desktop?.available ?? false;
       case "session/workspacePathApplications":
       case "session/openWorkspacePath": return this.#desktopFile(endpoint, args, signal);
@@ -415,6 +467,7 @@ export class HarnessWorkspaces {
         return scope.bridge.call(endpoint, payload, signal, connection);
       });
       case "session/list": return { items: [...this.#scopes.values()].flatMap(scope => scope.bridge.sessionSummaries()) };
+      case "skills/list": if (!args.sessionId && !this.launch.workspace) return { skills: [] }; break;
       case "session/search": {
         const query = stringValue(args, "query");
         const searches = await Promise.all([...this.#scopes.values()].map(scope => scope.bridge.workbench.searchSessions(query, signal)));
@@ -504,7 +557,8 @@ export class HarnessWorkspaces {
     await this.#tail;
     this.#listeners.clear();
     const workbenches = new Set([this.launch, ...[...this.#scopes.values()].map(scope => scope.bridge.workbench)]);
-    for (const scope of this.#scopes.values()) scope.bridge.close();
+    const bridges = new Set([this.#root, ...[...this.#scopes.values()].map(scope => scope.bridge)]);
+    for (const bridge of bridges) bridge.close();
     await Promise.all([...workbenches].map(workbench => workbench.close()));
   }
 }

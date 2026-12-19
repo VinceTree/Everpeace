@@ -2,100 +2,33 @@ import { execFile } from "node:child_process";
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { promisify } from "node:util";
+import type { UiLanguage } from "../localization/language.js";
+import { uiText } from "../localization/messages.js";
+import { windowsFolderPicker } from "./windows-folder-picker.js";
 
-export type DirectoryPicker = (title: string, signal: AbortSignal) => Promise<string | null>;
+export type DirectoryPicker = (title: string, signal: AbortSignal, language?: UiLanguage) => Promise<string | null>;
 
 const run = promisify(execFile);
-const windowsPicker = String.raw`
-$ErrorActionPreference = 'Stop'
-[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
-Add-Type -AssemblyName System.Windows.Forms
-Add-Type -TypeDefinition @'
-using System;
-using System.Runtime.InteropServices;
+const windowsPickerLoader = '[Console]::InputEncoding=[Text.UTF8Encoding]::new($false); & ([ScriptBlock]::Create([Console]::In.ReadToEnd()))';
+const pickerLabels = [
+  "heading", "locations", "open", "cancel", "back", "forward", "up", "search", "address", "go", "name", "modified", "type", "size",
+  "folder", "file", "empty", "limited", "unavailable", "folderOnly", "home", "desktop", "documents", "pictures",
+] as const;
 
-public static class EverpeaceFolderDialog {
-    // IFileDialog methods through GetResult, in COM vtable order.
-    [ComImport, Guid("42f85136-db7e-439c-85f1-e4075d135fc8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    private interface FileDialog {
-        [PreserveSig] int Show(IntPtr owner);
-        void SetFileTypes(uint count, IntPtr types);
-        void SetFileTypeIndex(uint index);
-        void GetFileTypeIndex(out uint index);
-        void Advise(IntPtr events, out uint cookie);
-        void Unadvise(uint cookie);
-        void SetOptions(uint options);
-        void GetOptions(out uint options);
-        void SetDefaultFolder(ShellItem folder);
-        void SetFolder(ShellItem folder);
-        void GetFolder(out ShellItem folder);
-        void GetCurrentSelection(out ShellItem item);
-        void SetFileName([MarshalAs(UnmanagedType.LPWStr)] string name);
-        void GetFileName(out IntPtr name);
-        void SetTitle([MarshalAs(UnmanagedType.LPWStr)] string title);
-        void SetOkButtonLabel([MarshalAs(UnmanagedType.LPWStr)] string text);
-        void SetFileNameLabel([MarshalAs(UnmanagedType.LPWStr)] string label);
-        void GetResult(out ShellItem item);
-    }
-
-    [ComImport, Guid("43826d1e-e718-42ee-bc55-a1e261c37bfe"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    private interface ShellItem {
-        void BindToHandler(IntPtr context, ref Guid handler, ref Guid type, out IntPtr result);
-        void GetParent(out ShellItem parent);
-        void GetDisplayName(uint format, out IntPtr name);
-    }
-
-    public static string Pick(string title, IntPtr owner) {
-        const uint pickFolders = 0x20;
-        const uint forceFileSystem = 0x40;
-        const uint fileSystemPath = 0x80058000;
-        const int cancelled = unchecked((int)0x800704c7);
-        var clsid = new Guid("dc1c5a9c-e88a-4dde-a5a1-60f82a20aef7");
-        var dialog = (FileDialog)Activator.CreateInstance(Type.GetTypeFromCLSID(clsid));
-        try {
-            uint options;
-            dialog.GetOptions(out options);
-            dialog.SetOptions(options | pickFolders | forceFileSystem);
-            dialog.SetTitle(title);
-            var result = dialog.Show(owner);
-            if (result == cancelled) return null;
-            Marshal.ThrowExceptionForHR(result);
-            ShellItem item;
-            dialog.GetResult(out item);
-            try {
-                IntPtr path;
-                item.GetDisplayName(fileSystemPath, out path);
-                try { return Marshal.PtrToStringUni(path); }
-                finally { Marshal.FreeCoTaskMem(path); }
-            } finally { Marshal.ReleaseComObject(item); }
-        } finally { Marshal.ReleaseComObject(dialog); }
-    }
-}
-'@
-$owner = [Windows.Forms.Form]::new()
-$owner.Text = $env:EVERPEACE_DIRECTORY_TITLE
-$owner.TopMost = $true
-$owner.ShowInTaskbar = $false
-$owner.Opacity = 0
-try {
-  $owner.Show()
-  $owner.Activate()
-  $selected = [EverpeaceFolderDialog]::Pick($owner.Text, $owner.Handle)
-  if ($null -ne $selected) { [Console]::WriteLine($selected) }
-} finally {
-  $owner.Dispose()
-}`;
-
-export const pickNativeWorkspace: DirectoryPicker = async (title, signal) => {
+export const pickNativeWorkspace: DirectoryPicker = async (title, signal, language) => {
   const config = { cwd: homedir(), signal, maxBuffer: 16_384, windowsHide: true };
   if (process.platform === "win32") {
     const systemRoot = process.env.SystemRoot;
     if (!systemRoot || !isAbsolute(systemRoot)) throw new Error("Windows directory picker is unavailable");
     const executable = join(systemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
-    const { stdout } = await run(executable, [
+    const labels = Object.fromEntries(pickerLabels.map(key => [key, uiText(`web.folderPicker.${key}`, {}, language)]));
+    const picker = run(executable, [
       "-NoLogo", "-NoProfile", "-NonInteractive", "-STA", "-EncodedCommand",
-      Buffer.from(windowsPicker, "utf16le").toString("base64"),
-    ], { ...config, env: { ...process.env, EVERPEACE_DIRECTORY_TITLE: title } });
+      Buffer.from(windowsPickerLoader, "utf16le").toString("base64"),
+    ], { ...config, env: { ...process.env, EVERPEACE_FOLDER_PICKER_LABELS: JSON.stringify({ ...labels, title }) } });
+    picker.child.stdin?.on("error", () => {});
+    picker.child.stdin?.end(windowsFolderPicker, "utf8");
+    const { stdout } = await picker;
     return stdout.replace(/[\r\n]+$/u, "") || null;
   }
   if (process.platform === "darwin") {

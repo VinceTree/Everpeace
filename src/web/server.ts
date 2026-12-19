@@ -4,6 +4,7 @@ import { MAX_INPUT_IMAGE_UPLOAD_BYTES } from "../agent/input-images.js";
 import { MAX_BINARY_ATTACHMENT_BYTES } from "../agent/file-attachments.js";
 import { WebRequestError, type WebWorkbench } from "./workbench.js";
 import type { BrowserAssets, HarnessAsset } from "./assets.js";
+import { everpeaceLogo, everpeaceLogoPath } from "./brand.js";
 import { HarnessWorkspaces } from "./harness-workspaces.js";
 import type { DirectoryPicker } from "./harness-directory-picker.js";
 import type { HarnessDesktop } from "./harness-desktop.js";
@@ -17,6 +18,7 @@ const HTML = `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Everpeace</title>
+<link rel="icon" href="${everpeaceLogoPath}">
 <link rel="stylesheet" href="/workbench.css">
 <script type="module" src="/workbench.js"></script>
 </head><body><div id="app"></div></body></html>`;
@@ -82,8 +84,11 @@ export async function startWorkbenchServer(
   desktop?: HarnessDesktop,
 ) {
   await workbench.initialize(initialModel);
-  const harness = harnessAssets && new HarnessWorkspaces(workbench, preferences, directoryPicker, desktop);
-  await harness?.initialize();
+  const workspaces = (harnessAssets || !workbench.workspace) ? new HarnessWorkspaces(workbench, preferences, directoryPicker, desktop) : undefined;
+  await workspaces?.initialize();
+  const harness = harnessAssets ? workspaces : undefined;
+  let fallback = workspaces?.firstWorkspace() ?? workbench;
+  const fallbackListeners = new Set<() => void>();
   const token = randomBytes(32).toString("base64url");
   const authorization = Buffer.from(`Bearer ${token}`);
   const iconPrefix = `/open-in-app/icon/${randomBytes(24).toString("base64url")}/`;
@@ -133,6 +138,7 @@ export async function startWorkbenchServer(
       }
       if (url === "/favicon.ico") { response.writeHead(204).end(); return; }
       const asset = url === "/" ? { type: "text/html", content: HTML }
+        : url === everpeaceLogoPath ? { type: "image/svg+xml", content: everpeaceLogo }
         : url === "/workbench.js" ? { type: "text/javascript", content: assets.script }
           : url === "/workbench.css" ? { type: "text/css", content: assets.styles } : undefined;
       if (asset) {
@@ -163,7 +169,7 @@ export async function startWorkbenchServer(
       } finally { response.off("close", cancel); }
       return;
     }
-    if (method === "GET" && url === "/api/events") {
+    if (!harness && method === "GET" && url === "/api/events") {
       if (streams.size >= 16) throw new WebRequestError(429, "Too many open workbench tabs");
       streams.add(response);
       response.writeHead(200, { "Content-Type": "text/event-stream; charset=utf-8" });
@@ -174,18 +180,26 @@ export async function startWorkbenchServer(
         else response.write(data);
       };
       let selected: string | null = null;
-      const unsubscribe = workbench.subscribe(event => {
-        if ("state" in event) {
-          selected = event.state.sessionId;
-          write(`data: ${JSON.stringify(event)}\n\n`);
-        } else if (event.activity.sessionId === selected && event.activity.turn) {
-          write(`data: ${JSON.stringify({ turn: event.activity.turn })}\n\n`);
-        }
-      });
+      let unsubscribe: (() => void) | undefined;
+      const subscribe = () => {
+        unsubscribe?.();
+        unsubscribe = fallback.subscribe(event => {
+          if ("state" in event) {
+            selected = event.state.sessionId;
+            const state = { ...event.state, canOpenFolder: !!workspaces };
+            write(`data: ${JSON.stringify({ state })}\n\n`);
+          } else if (event.activity.sessionId === selected && event.activity.turn) {
+            write(`data: ${JSON.stringify({ turn: event.activity.turn })}\n\n`);
+          }
+        });
+      };
+      fallbackListeners.add(subscribe);
+      subscribe();
       const heartbeat = setInterval(() => write(": heartbeat\n\n"), 15_000);
       response.once("close", () => {
         clearInterval(heartbeat);
-        unsubscribe();
+        fallbackListeners.delete(subscribe);
+        unsubscribe?.();
         streams.delete(response);
       });
       return;
@@ -295,14 +309,35 @@ export async function startWorkbenchServer(
         } finally { response.off("close", cancel); }
         return;
       }
-      case "/api/session": await workbench.selectSession(sessionField(data)); break;
-      case "/api/model": await workbench.selectModel(stringField(data, "modelId"), sessionField(data)); break;
-      case "/api/send": workbench.start(stringField(data, "prompt"), sessionField(data), stringField(data, "modelId")); break;
-      case "/api/stop": workbench.stop(stringField(data, "turnId")); break;
-      case "/api/answer": workbench.answer(stringField(data, "turnId"), stringField(data, "requestId"), data.answer); break;
-      default: throw new WebRequestError(404, "Unknown workbench route");
+      default: await fallbackAction(url, data, response);
     }
     respond(response, 200, { ok: true });
+  }
+
+  async function fallbackAction(url: string | undefined, data: Record<string, unknown>, response: ServerResponse): Promise<void> {
+    if (harness) throw new WebRequestError(404, "Unknown workbench route");
+    if (url === "/api/open-folder" && workspaces) {
+      const lifetime = new AbortController();
+      const cancel = () => lifetime.abort();
+      response.once("close", cancel);
+      try {
+        const selected = await workspaces.openWorkspace(lifetime.signal);
+        if (selected && selected !== fallback) {
+          fallback = selected;
+          for (const listener of fallbackListeners) listener();
+        }
+      } finally { response.off("close", cancel); }
+      return;
+    }
+    if (!fallback.workspace) throw new WebRequestError(409, "Open a folder to start a workspace");
+    switch (url) {
+      case "/api/session": await fallback.selectSession(sessionField(data)); break;
+      case "/api/model": await fallback.selectModel(stringField(data, "modelId"), sessionField(data)); break;
+      case "/api/send": fallback.start(stringField(data, "prompt"), sessionField(data), stringField(data, "modelId")); break;
+      case "/api/stop": fallback.stop(stringField(data, "turnId")); break;
+      case "/api/answer": fallback.answer(stringField(data, "turnId"), stringField(data, "requestId"), data.answer); break;
+      default: throw new WebRequestError(404, "Unknown workbench route");
+    }
   }
 
   await new Promise<void>((resolve, reject) => {
@@ -318,7 +353,7 @@ export async function startWorkbenchServer(
       server.close(error => error ? reject(error) : resolve());
       server.closeAllConnections();
     });
-    await Promise.all([stopped, harness ? harness.close() : workbench.close()]);
+    await Promise.all([stopped, workspaces ? workspaces.close() : workbench.close()]);
   })();
   return { url: `http://${host}/#${token}`, close };
 }
