@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { hasPromptImages } from "../agent/file-attachments.js";
+import { hasPromptImages, isInputFileReference, type InputFileReference } from "../agent/file-attachments.js";
 import { isInputImageReference, sameInputImage, type InputImageReference } from "../agent/input-images.js";
 import { deterministicExecTitle, InteractivePermissionChangeError, runInteractiveTask, selectExecModel, type InteractivePromptData } from "../exec/runtime.js";
 import type { ExecDependencies, ExecResult } from "../exec/types.js";
@@ -219,6 +219,27 @@ export class WebWorkbench {
   async saveInputImage(sessionId: string, ref: InputImageReference, bytes: Uint8Array, signal?: AbortSignal): Promise<void> {
     this.requireImageModel(sessionId);
     await this.#store.saveInputImage(sessionId, ref, bytes, signal);
+  }
+
+  async saveInputFile(sessionId: string, ref: InputFileReference, bytes: Uint8Array, signal?: AbortSignal): Promise<void> {
+    this.requireSession(sessionId);
+    await this.#store.saveInputFile?.(sessionId, ref, bytes, signal);
+  }
+
+  async readInputFile(sessionId: string, ref: unknown, signal?: AbortSignal) {
+    this.requireSession(sessionId);
+    const loaded = await this.#store.load(sessionId);
+    this.#assertWorkspace(loaded.summary);
+    signal?.throwIfAborted();
+    if (isInputFileReference(ref)) {
+      const matches = (file: unknown) => isInputFileReference(file) && file.attachmentId === ref.attachmentId && file.bytes === ref.bytes;
+      if (loaded.timeline.some(entry => entry.kind === "user" && entry.input_files?.some(matches)) ||
+          loaded.webInbox?.pending.some(item => item.uploadedFiles?.some(matches))) {
+        const bytes = await this.#store.readInputFile?.(sessionId, ref, signal);
+        if (bytes) return bytes;
+      }
+    }
+    throw new WebRequestError(404, "Binary attachment is unavailable", "session/attachment-invalid", { reason: "ATTACHMENT_NOT_FOUND" });
   }
 
   async readInputImage(sessionId: string, ref: unknown, signal?: AbortSignal) {

@@ -6,8 +6,10 @@ import path from "node:path";
 import lockfile from "proper-lockfile";
 import { PerformanceTrace } from "../performance/trace.js";
 import { inputImageReferences, isInputImageReference, type InputImageReference } from "../agent/input-images.js";
+import { inputFileReferences, type InputFileReference } from "../agent/file-attachments.js";
 import { SessionActivity } from "./session-activity.js";
 import { SessionInputImages } from "./session-input-images.js";
+import { SessionInputFiles } from "./session-input-files.js";
 import { isWebPermissionMode, type WebPermissionMode } from "../permissions/policy.js";
 import { applyWebInboxChange, isWebInboxChange, isWebInboxIdentity, type WebInbox, type WebInboxChange, type WebInboxItem } from "./web-inbox.js";
 import { isTaskPerformanceReport, type TaskPerformanceReport } from "../performance/task-report.js";
@@ -277,6 +279,8 @@ export interface SessionStoreLike {
   readToolOutput?(sessionId: string, outputId: string): Promise<StoredToolOutput | null>;
   readReferencedToolOutput?(sessionId: string, reference: ToolOutputAttachmentReference, options?: SessionOutputReadOptions): Promise<StoredToolOutput | null>;
   readReferencedToolOutputPage?(sessionId: string, reference: ToolOutputAttachmentReference, arguments_: ReadToolOutputArguments, options?: SessionOutputReadOptions): Promise<StoredToolOutputRange | null>;
+  saveInputFile?(sessionId: string, ref: InputFileReference, bytes: Uint8Array, signal?: AbortSignal): Promise<void>;
+  readInputFile?(sessionId: string, ref: InputFileReference, signal?: AbortSignal): Promise<Uint8Array>;
   compactContext(
     sessionId: string,
     items: readonly Record<string, unknown>[],
@@ -1365,6 +1369,7 @@ export class SessionStore implements SessionStoreLike {
   readonly #searchCache = new Map<string, CachedSearchProjection>();
   readonly #outputs: SessionOutputStorage;
   readonly #inputImages: SessionInputImages;
+  readonly #inputFiles: SessionInputFiles;
   readonly #outputReferences = new Map<string, OutputReferenceState>();
   #outputStartup: Promise<void> | undefined;
   #forkStartup: Promise<void> | undefined;
@@ -1378,6 +1383,7 @@ export class SessionStore implements SessionStoreLike {
     this.#createId = options.createId ?? randomUUID;
     this.#outputs = new SessionOutputStorage(this.#directory, this.performanceTrace);
     this.#inputImages = new SessionInputImages(this.#directory);
+    this.#inputFiles = new SessionInputFiles(this.#directory);
   }
 
   get directory(): string {
@@ -1394,6 +1400,18 @@ export class SessionStore implements SessionStoreLike {
 
   readInputImage(sessionId: string, ref: InputImageReference, signal?: AbortSignal): Promise<Uint8Array> {
     return this.#inputImages.read(sessionId, ref, signal);
+  }
+
+  saveInputFile(sessionId: string, ref: InputFileReference, bytes: Uint8Array, signal?: AbortSignal): Promise<void> {
+    return this.#enqueue(sessionId, async () => {
+      signal?.throwIfAborted();
+      await fs.access(this.#filePath(sessionId));
+      await this.#inputFiles.write(sessionId, ref, bytes, signal);
+    });
+  }
+
+  readInputFile(sessionId: string, ref: InputFileReference, signal?: AbortSignal): Promise<Uint8Array> {
+    return this.#inputFiles.read(sessionId, ref, signal);
   }
 
   async create(input: CreateSessionInput): Promise<SessionSummary> {
@@ -1760,9 +1778,11 @@ export class SessionStore implements SessionStoreLike {
       const retainedIds = through === undefined ? undefined : new Set(references.map(reference => reference.output_id));
       const copiedIds = new Set<string>();
       const copiedImages = new Map<string, InputImageReference>();
+      const copiedFiles = new Map<string, InputFileReference>();
       const transaction = await this.#createForkTransaction(sessionId);
       let outputsPublished = false;
       let imagesPublished = false;
+      let filesPublished = false;
       let logPublished = false;
       try {
         const copiedPath = path.join(transaction.directory, "copied-events.jsonl");
@@ -1816,11 +1836,13 @@ export class SessionStore implements SessionStoreLike {
               if (entry && entry.kind !== "status") {
                 for (const ref of entry.input_files ?? []) {
                   if (isInputImageReference(ref)) copiedImages.set(ref.attachmentId, ref);
+                  else if (ref.mediaType === "application/octet-stream" && /^sha256:[a-f0-9]{64}$/u.test(ref.attachmentId)) copiedFiles.set(ref.attachmentId, ref as InputFileReference);
                 }
               }
               if ("items" in event && Array.isArray(event.items)) {
                 for (const item of event.items) {
                   for (const ref of inputImageReferences(item)) copiedImages.set(ref.attachmentId, ref);
+                  for (const ref of inputFileReferences(item)) copiedFiles.set(ref.attachmentId, ref);
                 }
               }
               let copiedLine = line;
@@ -1915,6 +1937,13 @@ export class SessionStore implements SessionStoreLike {
           await this.#inputImages.publishFork(transaction.sessionId, stagedImages);
           imagesPublished = true;
         }
+        if (copiedFiles.size) {
+          const stagedFiles = path.join(transaction.directory, "files");
+          await this.#inputFiles.stageFork(sessionId, stagedFiles, [...copiedFiles.values()], input.signal);
+          input.signal?.throwIfAborted();
+          await this.#inputFiles.publishFork(transaction.sessionId, stagedFiles);
+          filesPublished = true;
+        }
         input.signal?.throwIfAborted();
         await fs.rename(stagedLogPath, this.#filePath(transaction.sessionId));
         logPublished = true;
@@ -1940,6 +1969,9 @@ export class SessionStore implements SessionStoreLike {
         }
         if (imagesPublished && !logPublished) {
           await this.#inputImages.deleteSession(transaction.sessionId).catch(() => undefined);
+        }
+        if (filesPublished && !logPublished) {
+          await this.#inputFiles.deleteSession(transaction.sessionId).catch(() => undefined);
         }
         throw error;
       } finally {
@@ -2083,6 +2115,7 @@ export class SessionStore implements SessionStoreLike {
             try {
               await this.#outputs.deleteSession(sessionId);
               await this.#inputImages.deleteSession(sessionId);
+              await this.#inputFiles.deleteSession(sessionId);
               const { InputHistory } = await import('./input-history.js');
               await new InputHistory(path.join(path.dirname(this.#directory), 'input-history.json')).removeSessions([sessionId]);
               await fs.rm(this.#filePath(sessionId), { force: true });

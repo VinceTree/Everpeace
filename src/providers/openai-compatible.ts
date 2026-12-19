@@ -61,6 +61,11 @@ export function supportsResponsesImages(baseUrl: string, modelName: string): boo
   return providerKind(baseUrl) === "deepseek" && modelName === "deepseek-flash";
 }
 
+/** File inputs use the same Responses multimodal routes as the supported image models. */
+export function supportsResponsesFiles(baseUrl: string, modelName: string): boolean {
+  return supportsResponsesImages(baseUrl, modelName);
+}
+
 export interface ModelListClient {
   baseURL?: string;
   get?<T>(url: string, options?: { signal?: AbortSignal }): Promise<T>;

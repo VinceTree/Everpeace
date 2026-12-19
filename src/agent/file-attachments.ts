@@ -19,6 +19,13 @@ export interface FileReference {
   end: number;
 }
 
+export interface InputFileReference {
+  attachmentId: string;
+  name: string;
+  bytes: number;
+  mediaType: "application/octet-stream";
+}
+
 export interface FileAttachment {
   source?: "upload" | "binary";
   path: string;
@@ -28,9 +35,25 @@ export interface FileAttachment {
   content: string;
   sha256: string;
   truncated: boolean;
+  bytes?: number;
 }
 
 export type PromptAttachment = FileAttachment | { source: "image"; reference: InputImageReference };
+
+export type ReadInputFile = (ref: InputFileReference, signal?: AbortSignal) => Promise<Uint8Array>;
+
+export function isInputFileReference(value: unknown): value is InputFileReference {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const ref = value as Record<string, unknown>;
+  return typeof ref.attachmentId === "string" && /^sha256:[a-f0-9]{64}$/u.test(ref.attachmentId) &&
+    typeof ref.name === "string" && ref.name.length > 0 && ref.name.length <= 180 &&
+    ref.mediaType === "application/octet-stream" && typeof ref.bytes === "number" && Number.isSafeInteger(ref.bytes) && ref.bytes > 0 && ref.bytes <= MAX_BINARY_ATTACHMENT_BYTES;
+}
+
+export function inputFileReferences(item: Readonly<Record<string, unknown>>): InputFileReference[] {
+  if (item.role !== "user" || !Array.isArray(item.content)) return [];
+  return item.content.flatMap(part => part?.type === "everpeace_input_file" && isInputFileReference(part.attachment) ? [part.attachment] : []);
+}
 
 export function hasPromptImages(attachments?: readonly PromptAttachment[]): boolean {
   return attachments?.some(attachment => attachment.source === "image") ?? false;
@@ -264,11 +287,56 @@ export function userMessageWithAttachments(
     role: "user",
     content: [
       { type: "input_text", text },
-      ...attachments.map(attachment => attachment.source === "image"
-        ? { type: "everpeace_input_image", attachment: attachment.reference }
-        : { type: "input_text", text: attachmentInputText(attachment) }),
+      ...attachments.map((attachment) => {
+        if (attachment.source === "image") return { type: "everpeace_input_image", attachment: attachment.reference };
+        if (attachment.source === "binary") {
+          const reference: InputFileReference = {
+            attachmentId: attachment.sha256.startsWith("sha256:") ? attachment.sha256 : `sha256:${attachment.sha256}`,
+            name: attachment.path,
+            bytes: attachment.bytes ?? 0,
+            mediaType: "application/octet-stream",
+          };
+          return isInputFileReference(reference)
+            ? { type: "everpeace_input_file", attachment: reference }
+            : { type: "input_text", text: attachmentInputText(attachment) };
+        }
+        return { type: "input_text", text: attachmentInputText(attachment) };
+      }),
     ],
   };
+}
+
+const MAX_REQUEST_FILE_BYTES = 16 * 1024 * 1024;
+
+/** Resolve durable binary references only at the provider request boundary. */
+export async function projectInputFiles(
+  input: Array<Record<string, unknown>>,
+  read: ReadInputFile | undefined,
+  signal?: AbortSignal,
+): Promise<Array<Record<string, unknown>>> {
+  let remaining = MAX_REQUEST_FILE_BYTES;
+  const output = [...input];
+  for (let index = output.length - 1; index >= 0; index -= 1) {
+    signal?.throwIfAborted();
+    const item = output[index]!;
+    if (item.role !== "user" || !Array.isArray(item.content) || !item.content.some(part => part?.type === "everpeace_input_file")) continue;
+    const content: unknown[] = [];
+    for (const part of item.content) {
+      if (part?.type !== "everpeace_input_file") { content.push(part); continue; }
+      const ref: unknown = part.attachment;
+      if (!isInputFileReference(ref)) throw new Error("Session file reference is invalid");
+      if (!read || ref.bytes > remaining) {
+        const reason = read ? "this request's file limit" : "the selected model's input capabilities";
+        content.push({ type: "input_text", text: `[Binary attachment ${JSON.stringify(ref.name)} is unavailable due to ${reason}.]` });
+        continue;
+      }
+      const bytes = await read(ref, signal);
+      content.push({ type: "input_file", filename: ref.name, file_data: `data:${ref.mediaType};base64,${Buffer.from(bytes).toString("base64")}` });
+      remaining -= ref.bytes;
+    }
+    output[index] = { ...item, content };
+  }
+  return output;
 }
 
 /** Bounded, cancellable workspace-file discovery for composer completion. */

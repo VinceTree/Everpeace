@@ -9,6 +9,7 @@ import {
   attachmentInputText,
   listFileReferenceSuggestions,
   parseFileReferences,
+  projectInputFiles,
   resolveFileAttachments,
   userMessageWithAttachments,
 } from "../../../src/agent/file-attachments.js";
@@ -143,4 +144,13 @@ test("file attachment failures reject malformed, missing, unsafe, oversized, and
   } finally {
     await fs.rm(parent, { recursive: true, force: true });
   }
+});
+
+test("binary upload references resolve to Responses input_file only at the request boundary", async () => {
+  const bytes = Buffer.from([0, 255, 1, 2]);
+  const ref = { attachmentId: `sha256:${(await import("node:crypto")).createHash("sha256").update(bytes).digest("hex")}`, name: "archive.bin", bytes: bytes.length, mediaType: "application/octet-stream" as const };
+  const context = [{ role: "user", content: [{ type: "everpeace_input_file", attachment: ref }] }];
+  const projected = await projectInputFiles(context, async current => current.attachmentId === ref.attachmentId ? bytes : Buffer.alloc(0));
+  assert.deepEqual((projected[0]?.content as unknown[] | undefined)?.[0], { type: "input_file", filename: "archive.bin", file_data: `data:application/octet-stream;base64,${bytes.toString("base64")}` });
+  assert.deepEqual(context[0]?.content?.[0], { type: "everpeace_input_file", attachment: ref });
 });

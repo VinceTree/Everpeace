@@ -15,7 +15,7 @@ import { normalizePlanReview, type PlanRequest, type PlanReviewResult, type Subm
 import { normalizeWorkspacePath } from "../memory/learned-memory.js";
 import { loadPermissionPolicy, permissionPolicyRevision, webPermissionPolicy, type PermissionPolicy } from "../permissions/policy.js";
 import { uiText } from "../localization/messages.js";
-import { supportsResponsesImages } from "../providers/openai-compatible.js";
+import { supportsResponsesFiles, supportsResponsesImages } from "../providers/openai-compatible.js";
 import {
   createProductionAgent,
   createProductionCommandExecutor,
@@ -603,6 +603,13 @@ async function runTask(options: ExecOptions, dependencies: ExecDependencies, int
       io,
       sessionStore,
       sessionId: () => sessionId,
+      ...(supportsResponsesFiles(selected.model.base_url, selected.model.model_name) ? {
+        readInputFile: (ref: import("../agent/file-attachments.js").InputFileReference, signal?: AbortSignal) => {
+          if (!sessionId) throw new Error("File resolution requires an active Session");
+          if (!sessionStore.readInputFile) throw new Error("Binary attachment storage is unavailable");
+          return sessionStore.readInputFile(sessionId, ref, signal);
+        },
+      } : {}),
       ...(options.version ? { version: options.version } : {}),
       learnedMemoryPolicy: interactive ? restored?.memoryPolicy ?? EXEC_MEMORY_POLICY : EXEC_MEMORY_POLICY,
       requestAttemptLedger: ledger,
