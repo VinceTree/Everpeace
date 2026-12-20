@@ -24,7 +24,7 @@ importers:
         version: 4.3.2(@types/node@22.20.7)
       '@inkjs/ui':
         specifier: 2.0.0
-        version: 2.0.0(ink@8.0.0(@types/react@19.3.3)(react@19.3.1))
+        version: 2.0.0(ink@8.0.0(@types/react@19.3.4)(react@19.3.1))
       '@modelcontextprotocol/sdk':
         specifier: 1.32.2
         version: 1.32.2(zod@4.6.6)
@@ -54,7 +54,7 @@ importers:
         version: 12.0.0
       ink:
         specifier: 8.0.0
-        version: 8.0.0(@types/react@19.3.3)(react@19.3.1)
+        version: 8.0.0(@types/react@19.3.4)(react@19.3.1)
       jsonc-parser:
         specifier: 3.3.1
         version: 3.3.1
@@ -96,11 +96,11 @@ importers:
         specifier: 4.1.4
         version: 4.1.4
       '@types/react':
-        specifier: 19.3.3
-        version: 19.3.3
+        specifier: 19.3.4
+        version: 19.3.4
       '@types/react-dom':
         specifier: 19.3.0
-        version: 19.3.0(@types/react@19.3.3)
+        version: 19.3.0(@types/react@19.3.4)
       esbuild:
         specifier: 0.28.2
         version: 0.28.2
@@ -109,7 +109,7 @@ importers:
         version: 4.11.0
       ink-testing-library:
         specifier: 4.0.0
-        version: 4.0.0(@types/react@19.3.3)
+        version: 4.0.0(@types/react@19.3.4)
       oxlint:
         specifier: 1.95.0
         version: 1.95.0
@@ -773,8 +773,8 @@ packages:
     peerDependencies:
       '@types/react': ^19.3.0
 
-  '@types/react@19.3.3':
-    resolution: {integrity: sha512-K8uWpJc4teiuOPdiP1umjeA9rGMgVPiXuoL66fcS1QlwBT1WMqY8PORmub9FadopIs+RCW6siYEs7Lpq+vDlog==}
+  '@types/react@19.3.4':
+    resolution: {integrity: sha512-T+yZThgNTZ3fbdj82vUZZMO8JtHd6YiHXHhd65LkIyi8wrWmc3rMXgQsFM0M7AqNqkr+A0Yvvg9+Do6MlK5GbA==}
 
   '@types/retry@0.12.5':
     resolution: {integrity: sha512-3xSjTp3v03X/lSQLkczaN9UIEwJMoMCA1+Nb5HfbJEQWogdeQIyVtTvxPXDQjZ5zws8rFQfVfRdz03ARihPJgw==}
@@ -2024,13 +2024,13 @@ snapshots:
   '@img/sharp-win32-x64@0.35.6':
     optional: true
 
-  '@inkjs/ui@2.0.0(ink@8.0.0(@types/react@19.3.3)(react@19.3.1))':
+  '@inkjs/ui@2.0.0(ink@8.0.0(@types/react@19.3.4)(react@19.3.1))':
     dependencies:
       chalk: 5.6.2
       cli-spinners: 3.4.0
       deepmerge: 4.3.1
       figures: 6.1.0
-      ink: 8.0.0(@types/react@19.3.3)(react@19.3.1)
+      ink: 8.0.0(@types/react@19.3.4)(react@19.3.1)
 
   '@modelcontextprotocol/sdk@1.32.2(zod@4.6.6)':
     dependencies:
@@ -2221,11 +2221,11 @@ snapshots:
     dependencies:
       '@types/retry': 0.12.5
 
-  '@types/react-dom@19.3.0(@types/react@19.3.3)':
+  '@types/react-dom@19.3.0(@types/react@19.3.4)':
     dependencies:
-      '@types/react': 19.3.3
+      '@types/react': 19.3.4
 
-  '@types/react@19.3.3':
+  '@types/react@19.3.4':
     dependencies:
       csstype: 3.2.4
 
@@ -2727,11 +2727,11 @@ snapshots:
 
   inherits@2.0.4: {}
 
-  ink-testing-library@4.0.0(@types/react@19.3.3):
+  ink-testing-library@4.0.0(@types/react@19.3.4):
     optionalDependencies:
-      '@types/react': 19.3.3
+      '@types/react': 19.3.4
 
-  ink@8.0.0(@types/react@19.3.3)(react@19.3.1):
+  ink@8.0.0(@types/react@19.3.4)(react@19.3.1):
     dependencies:
       '@alcalzone/ansi-tokenize': 0.3.1
       ansi-escapes: 7.3.0
@@ -2758,7 +2758,7 @@ snapshots:
       wrap-ansi: 10.0.2
       yoga-layout: 3.2.1
     optionalDependencies:
-      '@types/react': 19.3.3
+      '@types/react': 19.3.4
 
   ip-address@10.7.5: {}
 

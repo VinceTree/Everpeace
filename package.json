@@ -89,7 +89,7 @@
   "devDependencies": {
     "@types/node": "22.20.7",
     "@types/proper-lockfile": "4.1.4",
-    "@types/react": "19.3.3",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "esbuild": "0.28.2",
     "fast-check": "4.11.0",
