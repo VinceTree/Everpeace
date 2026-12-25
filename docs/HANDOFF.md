@@ -1,5 +1,11 @@
 # 当前交接
 
+## Dependabot PR #68–#72（2026-12-25）
+
+基于 `main` 的 `14be3be` 保留五个原始 PR 提交，整合 @types/react 19.3.4、OpenAI SDK 7.77.0、@napi-rs/keyring 2.1.3、Oxlint 1.98.0 与 @openai/codex 0.178.0。#68–#71 的 Windows 日志都在 expanded 首项准备阶段失败。本地复现根锁与冻结锁不一致，同步两份评测锁后，三份锁逐字节相同，9 项离线评测均完成基线、缺陷与参考修复验证，模型请求为零。按 Ink 声明范围将 es-toolkit 锁定到 1.53.1，修复 [GHSA-mc5p-3gj7-h877](https://github.com/advisories/GHSA-mc5p-3gj7-h877)，npm 复审零告警。
+
+#72 的两个平台都在工作流身份校验失败。复核上游 `1009efd55b938f3e7c7e04d2ca19e4e54b2d389d` 的 CLI、MXC 策略、Linux 启动与 Node launcher 后，同步 Linux AppArmor 准入和 Windows 原生验收收据。冻结安装、安装补丁、工作流、类型与 lint 检查通过。Windows 原生保护目录和进程树取消回归通过，LSP 直连探针返回 `socket_timeout`，用旧后端 0.175.0 在原工作树也复现。超时仍拒绝启动 LSP，不能算作明确的网络隔离证据。托管 CI 不覆盖该原生用例。完整检查结果以整合提交的 GitHub Actions 和独立工作树 `.cache/pr/` 日志为准。
+
 ## 剩余未提交改动整合（2026-12-19）
 
 在基于 `origin/main`（`8b11ea7`）的独立工作树 `codex/integrate-remaining-20261219` 先以 `07ec9bf` 合并交付分支 `17f153a`，再把主工作树中未提交的真实改动拆分为以下提交：
